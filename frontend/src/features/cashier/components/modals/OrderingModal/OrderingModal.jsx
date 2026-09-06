@@ -76,6 +76,7 @@ function OrderingModal({
   onCreateVietQr,
   onGetVietQrStatus,
   onCompleteVietQr,
+  onCancelOrder,
 }) {
   // ==================================================
   // FILTER
@@ -471,6 +472,7 @@ function OrderingModal({
         onCreateVietQr={onCreateVietQr}
         onGetVietQrStatus={onGetVietQrStatus}
         onCompleteVietQr={onCompleteVietQr}
+        onCancelOrder={onCancelOrder}
         onBackToMenu={() => setShowCheckout(false)}
         onClose={onClose}
       />
@@ -683,7 +685,7 @@ function OrderingModal({
 
                 {items.length > 0 && (
                   <button type="button" onClick={clearItems}>
-                    Xóa tất cả
+                    <Trash2 size={18} />
                   </button>
                 )}
               </div>

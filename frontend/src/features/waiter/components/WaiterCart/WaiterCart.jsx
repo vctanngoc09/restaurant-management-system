@@ -5,6 +5,7 @@ import {
   Plus,
   Send,
   Utensils,
+  Trash2
 } from "lucide-react";
 
 import { useState } from "react";
@@ -110,7 +111,7 @@ function WaiterCart({
 
           {cart.length > 0 && (
             <button type="button" onClick={onClear}>
-              Xóa tất cả
+              <Trash2 size={18} />
             </button>
           )}
         </div>

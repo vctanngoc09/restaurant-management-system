@@ -24,7 +24,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/menu")
 @PreAuthorize(
-        "hasAnyRole('WAITER', 'CASHIER', 'ADMIN')"
+        "hasAnyRole('WAITER', 'CASHIER', 'CHEF', 'ADMIN')"
 )
 public class PosMenuController {
 

@@ -27,10 +27,6 @@ export const ORDER_STATUS_OPTIONS = [
     label: "Đang nấu",
   },
   {
-    value: ORDER_STATUS.READY,
-    label: "Chờ phục vụ",
-  },
-  {
     value: ORDER_STATUS.PENDING_PAYMENT,
     label: "Chờ thanh toán",
   },

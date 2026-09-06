@@ -2,6 +2,9 @@ package vn.edu.ut.resto.repository;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -130,5 +133,70 @@ public interface OrderRepository
             EOrderType orderType,
 
             Collection<EOrderStatus> statuses
+    );
+
+    // ==================================================
+// ADMIN - ALL ORDERS + FILTER + PAGINATION
+// ==================================================
+
+    @EntityGraph(
+            attributePaths = {
+                    "table",
+                    "user",
+                    "shippingDetail"
+            }
+    )
+    @Query("""
+        SELECT o
+        FROM Order o
+        LEFT JOIN o.table t
+        LEFT JOIN o.user u
+        LEFT JOIN o.shippingDetail s
+        WHERE
+            (:status IS NULL OR o.status = :status)
+            AND
+            (:orderType IS NULL OR o.orderType = :orderType)
+            AND
+            (
+                :keyword = ''
+
+                OR (
+                    :orderId IS NOT NULL
+                    AND o.id = :orderId
+                )
+
+                OR LOWER(
+                    COALESCE(t.tableNumber, '')
+                ) LIKE LOWER(
+                    CONCAT('%', :keyword, '%')
+                )
+
+                OR LOWER(
+                    COALESCE(u.fullName, '')
+                ) LIKE LOWER(
+                    CONCAT('%', :keyword, '%')
+                )
+
+                OR LOWER(
+                    COALESCE(s.customerName, '')
+                ) LIKE LOWER(
+                    CONCAT('%', :keyword, '%')
+                )
+            )
+        """)
+    Page<Order> findAdminOrders(
+            @Param("keyword")
+            String keyword,
+
+            @Param("orderId")
+            Long orderId,
+
+            @Param("status")
+            EOrderStatus status,
+
+            @Param("orderType")
+            EOrderType orderType,
+
+            Pageable pageable
     );
 }

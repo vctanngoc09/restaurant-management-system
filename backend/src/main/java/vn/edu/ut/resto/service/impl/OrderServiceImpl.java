@@ -2,6 +2,10 @@ package vn.edu.ut.resto.service.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -40,6 +44,15 @@ import vn.edu.ut.resto.repository.OrderRepository;
 import vn.edu.ut.resto.repository.ProductRepository;
 import vn.edu.ut.resto.repository.RestaurantTableRepository;
 import vn.edu.ut.resto.repository.UserRepository;
+
+import vn.edu.ut.resto.realtime.RealtimeEventType;
+import vn.edu.ut.resto.realtime.RealtimePublisher;
+import vn.edu.ut.resto.realtime.RealtimeTopics;
+
+import vn.edu.ut.resto.realtime.payload.KitchenTicketRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.OrderRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.TableRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.OrderItemRealtimePayload;
 
 import vn.edu.ut.resto.service.OrderService;
 
@@ -110,6 +123,9 @@ public class OrderServiceImpl
 
     @Autowired
     private OrderMapper orderMapper;
+
+    @Autowired
+    private RealtimePublisher realtimePublisher;
 
 
     // ==================================================
@@ -369,6 +385,10 @@ public class OrderServiceImpl
                         order
                 );
 
+        publishOrderCreated(
+                savedOrder
+        );
+
 
         /*
          * DINE_IN:
@@ -391,6 +411,15 @@ public class OrderServiceImpl
         if (table != null) {
 
             tableRepository.save(
+                    table
+            );
+
+
+            // ==============================================
+            // REALTIME - TABLE OCCUPIED
+            // ==============================================
+
+            publishTableStatusChanged(
                     table
             );
         }
@@ -598,6 +627,23 @@ public class OrderServiceImpl
             );
         }
 
+        // ==================================================
+        // REALTIME - ORDER ITEMS ADDED
+        //
+        // Publish trước createKitchenTicket để thứ tự event
+        // logic là:
+        //
+        // ORDER_ITEMS_ADDED
+        // -> KITCHEN_TICKET_CREATED
+        //
+        // Nếu createKitchenTicket lỗi,
+        // transaction rollback nên event này cũng không được gửi.
+        // ==================================================
+
+        publishOrderItemsAdded(
+                order
+        );
+
 
         // ==================================================
         // CREATE KITCHEN TICKET
@@ -759,6 +805,15 @@ public class OrderServiceImpl
 
 
         // ==================================================
+        // REALTIME - ITEM SERVED
+        // ==================================================
+
+        publishOrderItemStatusChanged(
+                item
+        );
+
+
+        // ==================================================
         // KITCHEN TICKET DONE?
         // ==================================================
 
@@ -788,8 +843,20 @@ public class OrderServiceImpl
                 );
 
 
-                kitchenTicketRepository.save(
-                        ticket
+                KitchenTicket savedTicket =
+                        kitchenTicketRepository.save(
+                                ticket
+                        );
+
+
+                // ==============================================
+                // REALTIME
+                //
+                // READY -> DONE
+                // ==============================================
+
+                publishKitchenTicketUpdated(
+                        savedTicket
                 );
             }
         }
@@ -831,6 +898,18 @@ public class OrderServiceImpl
 
 
             orderRepository.save(
+                    order
+            );
+
+
+            // ==================================================
+            // REALTIME
+            //
+            // TAKE_AWAY / DELIVERY
+            // -> COMPLETED
+            // ==================================================
+
+            publishOrderStatusChanged(
                     order
             );
         }
@@ -983,23 +1062,37 @@ public class OrderServiceImpl
         );
 
 
-        /*
-         * order đang là Managed Entity.
-         *
-         * Không bắt buộc:
-         *
-         * orderRepository.save(order);
-         *
-         * Hibernate Dirty Checking
-         * sẽ tự UPDATE.
-         */
-
-
-        // ==================================================
-        // FLUSH
-        // ==================================================
-
         orderRepository.flush();
+
+
+        // ==================================================
+        // REALTIME - ORDER STATUS
+        //
+        // PROCESSING -> AWAITING_PAYMENT
+        // ==================================================
+
+        publishOrderStatusChanged(
+                order
+        );
+
+
+        // ==================================================
+        // REALTIME - PAYMENT REQUESTED
+        //
+        // Cashier lập tức thấy đơn/bàn
+        // đang cần thanh toán.
+        // ==================================================
+
+        realtimePublisher.publish(
+                RealtimeEventType.PAYMENT_REQUESTED,
+
+                toOrderRealtimePayload(
+                        order
+                ),
+
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
 
 
         // ==================================================
@@ -1257,6 +1350,24 @@ public class OrderServiceImpl
         );
 
 
+        // ==================================================
+        // REALTIME - NEW KITCHEN TICKET
+        //
+        // Mọi nơi tạo KitchenTicket đều đi qua đây:
+        //
+        // DINE_IN create order
+        // DINE_IN add items
+        // TAKE_AWAY sau payment
+        // DELIVERY sau payment
+        //
+        // => chỉ cần publish đúng 1 nơi.
+        // ==================================================
+
+        publishKitchenTicketCreated(
+                savedTicket
+        );
+
+
         return savedTicket;
     }
 
@@ -1291,7 +1402,9 @@ public class OrderServiceImpl
     // GET ORDER DETAILS
     // ==================================================
 
-    private Order getOrderDetails(
+    @Override
+    @Transactional(readOnly = true)
+    public Order getOrderDetails(
             Long orderId
     ) {
 
@@ -1372,6 +1485,218 @@ public class OrderServiceImpl
         return normalized.isEmpty()
                 ? null
                 : normalized;
+    }
+
+    // ==================================================
+// NORMALIZE ADMIN SEARCH
+// ==================================================
+
+    private String normalizeSearchKeyword(
+            String keyword
+    ) {
+
+        if (
+                keyword == null
+                        ||
+                        keyword.isBlank()
+        ) {
+            return "";
+        }
+
+
+        return keyword.trim();
+    }
+
+
+// ==================================================
+// PARSE ORDER ID FROM SEARCH
+//
+// Cho phép search:
+// 24
+// #24
+// ORD-24
+// ==================================================
+
+    private Long parseOrderIdKeyword(
+            String keyword
+    ) {
+
+        if (keyword == null) {
+            return null;
+        }
+
+
+        String value =
+                keyword
+                        .trim()
+                        .toUpperCase();
+
+
+        if (value.startsWith("ORD-")) {
+
+            value =
+                    value.substring(4);
+        }
+
+
+        if (value.startsWith("#")) {
+
+            value =
+                    value.substring(1);
+        }
+
+
+        try {
+
+            return Long.parseLong(
+                    value
+            );
+
+        } catch (NumberFormatException exception) {
+
+            return null;
+        }
+    }
+
+    // ==================================================
+    // REALTIME
+    // ==================================================
+
+    private OrderRealtimePayload toOrderRealtimePayload(
+            Order order
+    ) {
+
+        Long tableId =
+                order.getTable() != null
+                        ? order.getTable().getId()
+                        : null;
+
+        return new OrderRealtimePayload(
+                order.getId(),
+                tableId,
+                order.getOrderType(),
+                order.getStatus()
+        );
+    }
+
+
+    // ==================================================
+    // ORDER CREATED
+    // ==================================================
+
+    private void publishOrderCreated(
+            Order order
+    ) {
+
+        OrderRealtimePayload payload =
+                toOrderRealtimePayload(order);
+
+
+        /*
+         * DINE_IN:
+         *
+         * Waiter và Cashier đều có thể cần biết
+         * bàn vừa xuất hiện active order.
+         */
+        if (
+                order.getOrderType()
+                        == EOrderType.DINE_IN
+        ) {
+
+            realtimePublisher.publish(
+                    RealtimeEventType.ORDER_CREATED,
+                    payload,
+
+                    RealtimeTopics.WAITER,
+                    RealtimeTopics.CASHIER,
+                    RealtimeTopics.ADMIN
+            );
+
+            return;
+        }
+
+
+        /*
+         * TAKE_AWAY / DELIVERY:
+         *
+         * chủ yếu thuộc màn hình Cashier.
+         */
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_CREATED,
+                payload,
+
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // ORDER ITEMS ADDED
+    // ==================================================
+
+    private void publishOrderItemsAdded(
+            Order order
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_ITEMS_ADDED,
+
+                toOrderRealtimePayload(order),
+
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // TABLE STATUS
+    // ==================================================
+
+    private void publishTableStatusChanged(
+            RestaurantTable table
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.TABLE_STATUS_CHANGED,
+
+                new TableRealtimePayload(
+                        table.getId(),
+                        table.getStatus().name()
+                ),
+
+                RealtimeTopics.TABLES,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // KITCHEN TICKET CREATED
+    // ==================================================
+
+    private void publishKitchenTicketCreated(
+            KitchenTicket ticket
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.KITCHEN_TICKET_CREATED,
+
+                new KitchenTicketRealtimePayload(
+                        ticket.getId(),
+
+                        ticket.getOrder().getId(),
+
+                        ticket.getBatchNumber(),
+
+                        ticket.getStatus().name()
+                ),
+
+                RealtimeTopics.KITCHEN,
+                RealtimeTopics.ADMIN
+        );
     }
 
 
@@ -1495,5 +1820,146 @@ public class OrderServiceImpl
         throw new InvalidOperationException(
                 "Loại đơn hàng không hợp lệ."
         );
+    }
+
+    // ==================================================
+// ORDER ITEM STATUS CHANGED
+// ==================================================
+
+    private void publishOrderItemStatusChanged(
+            OrderItem item
+    ) {
+
+        Long ticketId =
+                item.getKitchenTicket() != null
+                        ? item.getKitchenTicket().getId()
+                        : null;
+
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_ITEM_STATUS_CHANGED,
+
+                new OrderItemRealtimePayload(
+                        item.getId(),
+                        item.getOrder().getId(),
+                        ticketId,
+                        item.getStatus().name()
+                ),
+
+                RealtimeTopics.KITCHEN,
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+    // ==================================================
+    // ORDER STATUS CHANGED
+    // ==================================================
+
+    private void publishOrderStatusChanged(
+            Order order
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_STATUS_CHANGED,
+
+                toOrderRealtimePayload(
+                        order
+                ),
+
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+    // ==================================================
+    // KITCHEN TICKET UPDATED
+    // ==================================================
+
+    private void publishKitchenTicketUpdated(
+            KitchenTicket ticket
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.KITCHEN_TICKET_UPDATED,
+
+                new KitchenTicketRealtimePayload(
+                        ticket.getId(),
+                        ticket.getOrder().getId(),
+                        ticket.getBatchNumber(),
+                        ticket.getStatus().name()
+                ),
+
+                RealtimeTopics.KITCHEN,
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+    // ==================================================
+// ADMIN - GET ALL ORDERS
+// ==================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Order> getAdminOrders(
+            int page,
+            int size,
+            String keyword,
+            EOrderStatus status,
+            EOrderType orderType
+    ) {
+
+        int safePage =
+                Math.max(
+                        page,
+                        0
+                );
+
+
+        int safeSize =
+                Math.min(
+                        Math.max(
+                                size,
+                                1
+                        ),
+                        100
+                );
+
+
+        String normalizedKeyword =
+                normalizeSearchKeyword(
+                        keyword
+                );
+
+
+        Long orderId =
+                parseOrderIdKeyword(
+                        normalizedKeyword
+                );
+
+
+        Pageable pageable =
+                PageRequest.of(
+                        safePage,
+                        safeSize,
+
+                        Sort.by(
+                                Sort.Direction.DESC,
+                                "createdAt"
+                        )
+                );
+
+
+        return orderRepository
+                .findAdminOrders(
+                        normalizedKeyword,
+                        orderId,
+                        status,
+                        orderType,
+                        pageable
+                );
     }
 }

@@ -5,15 +5,6 @@ const CHEF_URL = "/api/chef";
 const chefService = {
   // ==================================================
   // GET KDS BOARD
-  //
-  // GET /api/chef/tickets
-  //
-  // response.data:
-  // {
-  //   waiting: [],
-  //   processing: [],
-  //   ready: []
-  // }
   // ==================================================
 
   async getBoard() {
@@ -24,10 +15,6 @@ const chefService = {
 
   // ==================================================
   // START TICKET
-  //
-  // WAITING -> PROCESSING
-  //
-  // PATCH /api/chef/tickets/{ticketId}/start
   // ==================================================
 
   async startTicket(ticketId) {
@@ -38,11 +25,6 @@ const chefService = {
 
   // ==================================================
   // UPDATE ITEM STATUS
-  //
-  // PENDING -> COOKING
-  // COOKING -> READY
-  //
-  // PATCH /api/chef/items/{itemId}/status
   // ==================================================
 
   async updateItemStatus(orderItemId, status) {
@@ -56,8 +38,45 @@ const chefService = {
     return response.data;
   },
 
+  // ==================================================
+  // COMPLETE TICKET
+  // ==================================================
+
   async completeTicket(ticketId) {
     const response = await api.patch(`${CHEF_URL}/tickets/${ticketId}/ready`);
+
+    return response.data;
+  },
+
+  // ==================================================
+  // GET PRODUCTS
+  //
+  // GET /api/chef/products
+  // ==================================================
+
+  async getProducts() {
+    const response = await api.get(`${CHEF_URL}/products`);
+
+    return response.data;
+  },
+
+  // ==================================================
+  // UPDATE PRODUCT AVAILABILITY
+  //
+  // PATCH
+  // /api/chef/products/{productId}/availability
+  //
+  // AVAILABLE
+  // OUT_OF_STOCK
+  // ==================================================
+
+  async updateProductAvailability(productId, status) {
+    const response = await api.patch(
+      `${CHEF_URL}/products/${productId}/availability`,
+      {
+        status,
+      },
+    );
 
     return response.data;
   },

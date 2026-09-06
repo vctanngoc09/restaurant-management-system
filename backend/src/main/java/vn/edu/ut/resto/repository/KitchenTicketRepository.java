@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import vn.edu.ut.resto.model.KitchenTicket;
 
 import vn.edu.ut.resto.model.enums.EKitchenTicketStatus;
+import vn.edu.ut.resto.model.enums.EOrderStatus;
 
 import java.util.List;
 import java.util.Optional;
@@ -114,5 +115,64 @@ public interface KitchenTicketRepository
     Integer findMaxBatchNumberByOrderId(
             @Param("orderId")
             Long orderId
+    );
+
+    // ==================================================
+// KDS VISIBLE WAITING
+// ==================================================
+
+    @EntityGraph(
+            attributePaths = {
+                    "order",
+                    "order.table",
+                    "order.user",
+                    "items",
+                    "items.product"
+            }
+    )
+    List<KitchenTicket>
+    findByStatusAndOrder_StatusNotOrderByFiredAtAscIdAsc(
+            EKitchenTicketStatus status,
+            EOrderStatus excludedOrderStatus
+    );
+
+
+// ==================================================
+// KDS VISIBLE PROCESSING
+// ==================================================
+
+    @EntityGraph(
+            attributePaths = {
+                    "order",
+                    "order.table",
+                    "order.user",
+                    "items",
+                    "items.product"
+            }
+    )
+    List<KitchenTicket>
+    findByStatusAndOrder_StatusNotOrderByStartedAtAscIdAsc(
+            EKitchenTicketStatus status,
+            EOrderStatus excludedOrderStatus
+    );
+
+
+// ==================================================
+// KDS VISIBLE READY
+// ==================================================
+
+    @EntityGraph(
+            attributePaths = {
+                    "order",
+                    "order.table",
+                    "order.user",
+                    "items",
+                    "items.product"
+            }
+    )
+    List<KitchenTicket>
+    findByStatusAndOrder_StatusNotOrderByReadyAtAscIdAsc(
+            EKitchenTicketStatus status,
+            EOrderStatus excludedOrderStatus
     );
 }

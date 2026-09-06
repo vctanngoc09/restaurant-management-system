@@ -14,6 +14,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "react-toastify";
 
 import ReceiptPrintModal from "../ReceiptPrintModal/ReceiptPrintModal";
+import CancelOrderModal from "../../../../admin/components/orders/CancelOrderModal/CancelOrderModal";
 
 import styles from "./BillingModal.module.css";
 
@@ -105,6 +106,7 @@ function BillingModal({
   onCreateVietQr,
   onGetVietQrStatus,
   onCompleteVietQr,
+  onCancelOrder,
 }) {
   // ==================================================
   // PAYMENT STATE
@@ -126,6 +128,9 @@ function BillingModal({
   const [paymentReceipt, setPaymentReceipt] = useState(null);
 
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const [showReceipt, setShowReceipt] = useState(false);
 
@@ -159,6 +164,9 @@ function BillingModal({
     setPaymentReceipt(null);
 
     setPaymentSuccess(false);
+
+    setShowCancelModal(false);
+    setCancelling(false);
 
     setShowReceipt(false);
     setVietQr(null);
@@ -570,6 +578,59 @@ function BillingModal({
   ]);
 
   // ==================================================
+  // SAFE CLOSE
+  //
+  // Khi order đã AWAITING_PAYMENT thì không được
+  // đóng BillingModal trực tiếp vì sẽ làm treo đơn.
+  // ==================================================
+
+  const requestClose = () => {
+    if (paymentSuccess) {
+      onClose();
+      return;
+    }
+
+    if (preparing || paying || qrLoading || qrFinishingRef.current) {
+      toast.info("Hệ thống đang xử lý thanh toán, vui lòng chờ.");
+      return;
+    }
+
+    if (
+      selectedOrder?.backendId &&
+      selectedOrder.status === "pending_payment"
+    ) {
+      setShowCancelModal(true);
+      return;
+    }
+
+    onClose();
+  };
+
+  const handleConfirmCancel = async (reason) => {
+    if (!selectedOrder?.backendId || !onCancelOrder || cancelling) {
+      return;
+    }
+
+    try {
+      setCancelling(true);
+
+      const cancelledOrder = await onCancelOrder({
+        orderId: selectedOrder.backendId,
+        reason,
+      });
+
+      if (!cancelledOrder) {
+        return;
+      }
+
+      setShowCancelModal(false);
+      onClose();
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  // ==================================================
   // CLOSED
   // ==================================================
 
@@ -690,411 +751,437 @@ function BillingModal({
   // ==================================================
 
   return (
-    <div className={styles.overlay}>
-      <section className={styles.modal}>
-        {/* ==================================================
+    <>
+      <div className={styles.overlay} onMouseDown={requestClose}>
+        <section
+          className={styles.modal}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          {/* ==================================================
             HEADER
         ================================================== */}
 
-        <header className={styles.header}>
-          <div className={styles.headerTitle}>
-            <strong>Thanh Toán</strong>
+          <header className={styles.header}>
+            <div className={styles.headerTitle}>
+              <strong>Thanh Toán</strong>
 
-            <span>{selectedOrder.id}</span>
-          </div>
+              <span>{selectedOrder.id}</span>
+            </div>
 
-          <button
-            type="button"
-            className={styles.closeButton}
-            onClick={onClose}
-          >
-            <X size={18} />
-          </button>
-        </header>
+            <button
+              type="button"
+              className={styles.closeButton}
+              onClick={requestClose}
+            >
+              <X size={18} />
+            </button>
+          </header>
 
-        {/* ==================================================
+          {/* ==================================================
             BODY
         ================================================== */}
 
-        <div className={styles.paymentBody}>
-          {/* ==================================================
+          <div className={styles.paymentBody}>
+            {/* ==================================================
               LEFT
           ================================================== */}
 
-          <section className={styles.paymentOrderPanel}>
-            {/* ==================================================
+            <section className={styles.paymentOrderPanel}>
+              {/* ==================================================
                 ORDER INFO
             ================================================== */}
 
-            <div className={styles.paymentOrderHeader}>
-              <div>
-                <span>Loại đơn</span>
+              <div className={styles.paymentOrderHeader}>
+                <div>
+                  <span>Loại đơn</span>
 
-                <strong>Tại chỗ</strong>
+                  <strong>Tại chỗ</strong>
+                </div>
+
+                <div>
+                  <span>Bàn</span>
+
+                  <strong>
+                    {selectedOrder.tableNumber
+                      ? `Bàn ${selectedOrder.tableNumber}`
+                      : selectedOrder.tableName}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Phục vụ</span>
+
+                  <strong>
+                    {selectedOrder.staffName || selectedOrder.waiterName || "—"}
+                  </strong>
+                </div>
               </div>
 
-              <div>
-                <span>Bàn</span>
-
-                <strong>
-                  {selectedOrder.tableNumber
-                    ? `Bàn ${selectedOrder.tableNumber}`
-                    : selectedOrder.tableName}
-                </strong>
-              </div>
-
-              <div>
-                <span>Phục vụ</span>
-
-                <strong>
-                  {selectedOrder.staffName || selectedOrder.waiterName || "—"}
-                </strong>
-              </div>
-            </div>
-
-            {/* ==================================================
+              {/* ==================================================
                 PROMOTION
             ================================================== */}
 
-            <div className={styles.promotionBox}>
-              <label>Mã giảm giá</label>
+              <div className={styles.promotionBox}>
+                <label>Mã giảm giá</label>
 
-              <div className={styles.promotionInputRow}>
-                <div className={styles.promotionInputWrap}>
-                  <input
-                    value={promotionCode}
-                    placeholder="Nhập mã giảm giá..."
-                    onFocus={() => setShowPromotionSuggestions(true)}
-                    onChange={(event) => {
-                      setPromotionCode(event.target.value.toUpperCase());
+                <div className={styles.promotionInputRow}>
+                  <div className={styles.promotionInputWrap}>
+                    <input
+                      value={promotionCode}
+                      placeholder="Nhập mã giảm giá..."
+                      onFocus={() => setShowPromotionSuggestions(true)}
+                      onChange={(event) => {
+                        setPromotionCode(event.target.value.toUpperCase());
 
-                      setAppliedPromotion(null);
+                        setAppliedPromotion(null);
 
-                      setShowPromotionSuggestions(true);
-                    }}
-                  />
+                        setShowPromotionSuggestions(true);
+                      }}
+                    />
 
-                  {showPromotionSuggestions &&
-                    promotionSuggestions.length > 0 && (
-                      <div className={styles.promotionSuggestions}>
-                        {promotionSuggestions.map((promotion) => (
-                          <button
-                            type="button"
-                            key={promotion.id}
-                            onClick={() => {
-                              setPromotionCode(promotion.code);
+                    {showPromotionSuggestions &&
+                      promotionSuggestions.length > 0 && (
+                        <div className={styles.promotionSuggestions}>
+                          {promotionSuggestions.map((promotion) => (
+                            <button
+                              type="button"
+                              key={promotion.id}
+                              onClick={() => {
+                                setPromotionCode(promotion.code);
 
-                              setAppliedPromotion(promotion);
+                                setAppliedPromotion(promotion);
 
-                              setShowPromotionSuggestions(false);
-                            }}
-                          >
-                            <div>
-                              <strong>{promotion.code}</strong>
+                                setShowPromotionSuggestions(false);
+                              }}
+                            >
+                              <div>
+                                <strong>{promotion.code}</strong>
 
-                              <span>{promotion.name}</span>
-                            </div>
+                                <span>{promotion.name}</span>
+                              </div>
 
-                            <b>
-                              {promotion.discountType === "PERCENT"
-                                ? `-${Number(promotion.discountValue)}%`
-                                : `-${Number(
-                                    promotion.discountValue,
-                                  ).toLocaleString("vi-VN")}đ`}
-                            </b>
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                              <b>
+                                {promotion.discountType === "PERCENT"
+                                  ? `-${Number(promotion.discountValue)}%`
+                                  : `-${Number(
+                                      promotion.discountValue,
+                                    ).toLocaleString("vi-VN")}đ`}
+                              </b>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className={styles.applyPromotionButton}
+                    onClick={handleApplyPromotion}
+                  >
+                    Áp dụng
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  className={styles.applyPromotionButton}
-                  onClick={handleApplyPromotion}
-                >
-                  Áp dụng
-                </button>
               </div>
-            </div>
 
-            {/* ==================================================
+              {/* ==================================================
                 ORDER DETAILS
             ================================================== */}
 
-            <div className={styles.orderDetailsTitle}>Chi Tiết Đơn Hàng</div>
+              <div className={styles.orderDetailsTitle}>Chi Tiết Đơn Hàng</div>
 
-            <div className={styles.paymentItems}>
-              {groupedItems.map((item, index) => (
-                <div key={item.productId || `${item.name}-${index}`}>
-                  <div>
-                    <strong>{item.name}</strong>
+              <div className={styles.paymentItems}>
+                {groupedItems.map((item, index) => (
+                  <div key={item.productId || `${item.name}-${index}`}>
+                    <div>
+                      <strong>{item.name}</strong>
 
-                    <span>
-                      {formatMoney(item.price)} × {item.quantity}
-                    </span>
+                      <span>
+                        {formatMoney(item.price)} × {item.quantity}
+                      </span>
+                    </div>
+
+                    <strong>{formatMoney(item.price * item.quantity)}</strong>
                   </div>
+                ))}
+              </div>
 
-                  <strong>{formatMoney(item.price * item.quantity)}</strong>
-                </div>
-              ))}
-            </div>
-
-            {/* ==================================================
+              {/* ==================================================
                 TOTAL
             ================================================== */}
 
-            <div className={styles.paymentTotals}>
-              <div>
-                <span>Tạm tính</span>
-
-                <span>{formatMoney(subtotal)}</span>
-              </div>
-
-              {appliedPromotion && discountAmount > 0 && (
+              <div className={styles.paymentTotals}>
                 <div>
-                  <span>Giảm giá ({appliedPromotion.code})</span>
+                  <span>Tạm tính</span>
 
-                  <span className={styles.discountValue}>
-                    -{formatMoney(discountAmount)}
-                  </span>
+                  <span>{formatMoney(subtotal)}</span>
                 </div>
-              )}
 
-              <div>
-                <span>VAT ({vatRate}%)</span>
+                {appliedPromotion && discountAmount > 0 && (
+                  <div>
+                    <span>Giảm giá ({appliedPromotion.code})</span>
 
-                <span>{formatMoney(vatAmount)}</span>
+                    <span className={styles.discountValue}>
+                      -{formatMoney(discountAmount)}
+                    </span>
+                  </div>
+                )}
+
+                <div>
+                  <span>VAT ({vatRate}%)</span>
+
+                  <span>{formatMoney(vatAmount)}</span>
+                </div>
+
+                <div className={styles.paymentTotal}>
+                  <strong>Tổng thanh toán</strong>
+
+                  <strong>{formatMoney(totalAmount)}</strong>
+                </div>
               </div>
+            </section>
 
-              <div className={styles.paymentTotal}>
-                <strong>Tổng thanh toán</strong>
-
-                <strong>{formatMoney(totalAmount)}</strong>
-              </div>
-            </div>
-          </section>
-
-          {/* ==================================================
+            {/* ==================================================
               RIGHT
           ================================================== */}
 
-          <aside className={styles.paymentPanel}>
-            {/* ==================================================
+            <aside className={styles.paymentPanel}>
+              {/* ==================================================
                 PAYMENT METHODS
             ================================================== */}
 
-            <div className={styles.paymentMethods}>
-              <button
-                type="button"
-                className={
-                  paymentMethod === "cash" ? styles.paymentMethodActive : ""
-                }
-                onClick={() => setPaymentMethod("cash")}
-              >
-                <Banknote size={16} />
-                Tiền mặt
-              </button>
-
-              <button
-                type="button"
-                className={
-                  paymentMethod === "vietqr" ? styles.paymentMethodActive : ""
-                }
-                onClick={() => setPaymentMethod("vietqr")}
-              >
-                <QrCode size={16} />
-                VietQR
-              </button>
-            </div>
-
-            {/* ==================================================
-                PREPARING
-            ================================================== */}
-
-            {preparing && (
-              <div className={styles.preparingNotice}>
-                <ReceiptText size={15} />
-                Đang chuyển đơn sang trạng thái chờ thanh toán...
-              </div>
-            )}
-
-            {/* ==================================================
-                CASH
-            ================================================== */}
-
-            {paymentMethod === "cash" ? (
-              <>
-                <div className={styles.cashHeader}>
-                  <span>Nhập Tiền Khách Đưa</span>
-
-                  <small>Nhập số tiền mặt nhận từ khách</small>
-
-                  <strong>{cashReceived ? formatMoney(received) : "0đ"}</strong>
-                </div>
-
-                <div className={styles.quickCash}>
-                  {quickCashValues.map((value) => (
-                    <button
-                      type="button"
-                      key={value}
-                      disabled={preparing || paying}
-                      onClick={() => setCashReceived(String(value))}
-                    >
-                      {formatMoney(value)}
-                    </button>
-                  ))}
-                </div>
-
-                {/* ==================================================
-                    KEYPAD
-                ================================================== */}
-
-                <div className={styles.keypad}>
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((number) => (
-                    <button
-                      type="button"
-                      key={number}
-                      disabled={preparing || paying}
-                      onClick={() => appendNumber(number)}
-                    >
-                      {number}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    disabled={preparing || paying}
-                    onClick={() => setCashReceived("")}
-                  >
-                    C
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={preparing || paying}
-                    onClick={() => appendNumber(0)}
-                  >
-                    0
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={preparing || paying}
-                    onClick={removeNumber}
-                  >
-                    ⌫
-                  </button>
-                </div>
-
-                {/* ==================================================
-                    CHANGE
-                ================================================== */}
-
-                <div className={styles.changeBox}>
-                  <span>Tiền thừa</span>
-
-                  <strong>{formatMoney(changeAmount)}</strong>
-                </div>
-
-                {/* ==================================================
-                    PAY
-                ================================================== */}
+              <div className={styles.paymentMethods}>
+                <button
+                  type="button"
+                  className={
+                    paymentMethod === "cash" ? styles.paymentMethodActive : ""
+                  }
+                  onClick={() => setPaymentMethod("cash")}
+                >
+                  <Banknote size={16} />
+                  Tiền mặt
+                </button>
 
                 <button
                   type="button"
-                  className={styles.payButton}
-                  disabled={preparing || paying}
-                  onClick={handlePay}
+                  className={
+                    paymentMethod === "vietqr" ? styles.paymentMethodActive : ""
+                  }
+                  onClick={() => setPaymentMethod("vietqr")}
                 >
-                  {preparing
-                    ? "Đang chuẩn bị thanh toán..."
-                    : paying
-                      ? "Đang thanh toán..."
-                      : "Thanh Toán"}
+                  <QrCode size={16} />
+                  VietQR
                 </button>
-              </>
-            ) : (
-              // ==================================================
-              // VIETQR / PAYOS
-              // ==================================================
+              </div>
 
-              <div className={styles.qrPlaceholder}>
-                {vietQr?.qrCode ? (
-                  <div className={styles.qrCodeBox}>
-                    <QRCodeSVG value={vietQr.qrCode} size={190} level="M" />
+              {/* ==================================================
+                PREPARING
+            ================================================== */}
+
+              {preparing && (
+                <div className={styles.preparingNotice}>
+                  <ReceiptText size={15} />
+                  Đang chuyển đơn sang trạng thái chờ thanh toán...
+                </div>
+              )}
+
+              {/* ==================================================
+                CASH
+            ================================================== */}
+
+              {paymentMethod === "cash" ? (
+                <>
+                  <div className={styles.cashHeader}>
+                    <span>Nhập Tiền Khách Đưa</span>
+
+                    <small>Nhập số tiền mặt nhận từ khách</small>
+
+                    <strong>
+                      {cashReceived ? formatMoney(received) : "0đ"}
+                    </strong>
                   </div>
-                ) : (
-                  <div className={styles.qrIconBox}>
-                    <QrCode size={58} />
+
+                  <div className={styles.quickCash}>
+                    {quickCashValues.map((value) => (
+                      <button
+                        type="button"
+                        key={value}
+                        disabled={preparing || paying}
+                        onClick={() => setCashReceived(String(value))}
+                      >
+                        {formatMoney(value)}
+                      </button>
+                    ))}
                   </div>
-                )}
 
-                <strong>VietQR / PayOS</strong>
-                <b>{formatMoney(vietQr?.amount ?? totalAmount)}</b>
+                  {/* ==================================================
+                    KEYPAD
+                ================================================== */}
 
-                {vietQr?.paymentStatus === "PENDING" ? (
-                  <span className={styles.qrWaiting}>
-                    {qrChecking
-                      ? "Đang kiểm tra thanh toán..."
-                      : "Đang chờ khách quét và chuyển khoản"}
-                  </span>
-                ) : (
-                  <span>
-                    Nhấn tạo mã để lấy VietQR đúng số tiền từ backend.
-                  </span>
-                )}
+                  <div className={styles.keypad}>
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((number) => (
+                      <button
+                        type="button"
+                        key={number}
+                        disabled={preparing || paying}
+                        onClick={() => appendNumber(number)}
+                      >
+                        {number}
+                      </button>
+                    ))}
 
-                {vietQr?.expiresAt && (
-                  <small className={styles.qrMeta}>
-                    Hết hạn:{" "}
-                    {new Date(vietQr.expiresAt).toLocaleTimeString("vi-VN", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </small>
-                )}
+                    <button
+                      type="button"
+                      disabled={preparing || paying}
+                      onClick={() => setCashReceived("")}
+                    >
+                      C
+                    </button>
 
-                {qrError && <p className={styles.qrError}>{qrError}</p>}
+                    <button
+                      type="button"
+                      disabled={preparing || paying}
+                      onClick={() => appendNumber(0)}
+                    >
+                      0
+                    </button>
 
-                {!qrError && vietQr?.failureReason && (
-                  <p className={styles.qrError}>{vietQr.failureReason}</p>
-                )}
+                    <button
+                      type="button"
+                      disabled={preparing || paying}
+                      onClick={removeNumber}
+                    >
+                      ⌫
+                    </button>
+                  </div>
 
-                {vietQr?.checkoutUrl && (
-                  <a
-                    className={styles.qrOpenLink}
-                    href={vietQr.checkoutUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Mở trang thanh toán PayOS
-                  </a>
-                )}
+                  {/* ==================================================
+                    CHANGE
+                ================================================== */}
 
-                {(!vietQr ||
-                  ["CANCELLED", "EXPIRED", "FAILED"].includes(
-                    vietQr.paymentStatus,
-                  )) && (
+                  <div className={styles.changeBox}>
+                    <span>Tiền thừa</span>
+
+                    <strong>{formatMoney(changeAmount)}</strong>
+                  </div>
+
+                  {/* ==================================================
+                    PAY
+                ================================================== */}
+
                   <button
                     type="button"
                     className={styles.payButton}
-                    disabled={qrLoading || preparing}
-                    onClick={handleCreateVietQr}
+                    disabled={preparing || paying}
+                    onClick={handlePay}
                   >
-                    {qrLoading
-                      ? "Đang tạo VietQR..."
-                      : vietQr
-                        ? "Tạo Mã VietQR Mới"
-                        : "Tạo Mã VietQR"}
+                    {preparing
+                      ? "Đang chuẩn bị thanh toán..."
+                      : paying
+                        ? "Đang thanh toán..."
+                        : "Thanh Toán"}
                   </button>
-                )}
-              </div>
-            )}
-          </aside>
-        </div>
-      </section>
-    </div>
+                </>
+              ) : (
+                // ==================================================
+                // VIETQR / PAYOS
+                // ==================================================
+
+                <div className={styles.qrPlaceholder}>
+                  {vietQr?.qrCode ? (
+                    <div className={styles.qrCodeBox}>
+                      <QRCodeSVG value={vietQr.qrCode} size={190} level="M" />
+                    </div>
+                  ) : (
+                    <div className={styles.qrIconBox}>
+                      <QrCode size={58} />
+                    </div>
+                  )}
+
+                  <strong>VietQR / PayOS</strong>
+                  <b>{formatMoney(vietQr?.amount ?? totalAmount)}</b>
+
+                  {vietQr?.paymentStatus === "PENDING" ? (
+                    <span className={styles.qrWaiting}>
+                      {qrChecking
+                        ? "Đang kiểm tra thanh toán..."
+                        : "Đang chờ khách quét và chuyển khoản"}
+                    </span>
+                  ) : (
+                    <span>
+                      Nhấn tạo mã để lấy VietQR đúng số tiền từ backend.
+                    </span>
+                  )}
+
+                  {vietQr?.expiresAt && (
+                    <small className={styles.qrMeta}>
+                      Hết hạn:{" "}
+                      {new Date(vietQr.expiresAt).toLocaleTimeString("vi-VN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </small>
+                  )}
+
+                  {qrError && <p className={styles.qrError}>{qrError}</p>}
+
+                  {!qrError && vietQr?.failureReason && (
+                    <p className={styles.qrError}>{vietQr.failureReason}</p>
+                  )}
+
+                  {vietQr?.checkoutUrl && (
+                    <a
+                      className={styles.qrOpenLink}
+                      href={vietQr.checkoutUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Mở trang thanh toán PayOS
+                    </a>
+                  )}
+
+                  {(!vietQr ||
+                    ["CANCELLED", "EXPIRED", "FAILED"].includes(
+                      vietQr.paymentStatus,
+                    )) && (
+                    <button
+                      type="button"
+                      className={styles.payButton}
+                      disabled={qrLoading || preparing}
+                      onClick={handleCreateVietQr}
+                    >
+                      {qrLoading
+                        ? "Đang tạo VietQR..."
+                        : vietQr
+                          ? "Tạo Mã VietQR Mới"
+                          : "Tạo Mã VietQR"}
+                    </button>
+                  )}
+                </div>
+              )}
+            </aside>
+          </div>
+        </section>
+      </div>
+
+      <CancelOrderModal
+        open={showCancelModal}
+        order={
+          selectedOrder
+            ? {
+                ...selectedOrder,
+                totalAmount,
+              }
+            : null
+        }
+        loading={cancelling}
+        onClose={() => {
+          if (!cancelling) {
+            setShowCancelModal(false);
+          }
+        }}
+        onConfirm={handleConfirmCancel}
+      />
+    </>
   );
 }
 

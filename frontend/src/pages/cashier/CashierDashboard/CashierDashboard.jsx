@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import useAuth from "../../../hooks/useAuth";
 
@@ -73,34 +73,6 @@ function CashierDashboard() {
   // ==================================================
 
   const currentUserName = user?.fullName || user?.username || "Thu ngân";
-
-  // ==================================================
-  // POLLING
-  //
-  // Khi đang ở tab Đơn Hàng:
-  //
-  // refresh 5 giây / lần
-  //
-  // để nhận trạng thái READY từ bếp.
-  // ==================================================
-
-  useEffect(() => {
-    if (cashier.activeTab !== "orders") {
-      return undefined;
-    }
-
-    const reload = () => {
-      cashier.reloadTables();
-
-      cashier.reloadTakeAwayOrders?.();
-    };
-
-    reload();
-
-    const interval = setInterval(reload, 5000);
-
-    return () => clearInterval(interval);
-  }, [cashier.activeTab, cashier.reloadTables, cashier.reloadTakeAwayOrders]);
 
   // ==================================================
   // READY -> SERVED
@@ -209,6 +181,7 @@ function CashierDashboard() {
         onCreateVietQr={cashier.createVietQr}
         onGetVietQrStatus={cashier.getVietQrStatus}
         onCompleteVietQr={cashier.completeVietQr}
+        onCancelOrder={cashier.cancelAwaitingPaymentOrder}
       />
 
       {/* ==================================================
@@ -225,6 +198,7 @@ function CashierDashboard() {
         onCreateVietQr={cashier.createVietQr}
         onGetVietQrStatus={cashier.getVietQrStatus}
         onCompleteVietQr={cashier.completeVietQr}
+        onCancelOrder={cashier.cancelAwaitingPaymentOrder}
         onClose={cashier.closeModal}
       />
 

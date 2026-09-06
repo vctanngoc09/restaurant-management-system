@@ -1,4 +1,10 @@
-import { ChefHat, RefreshCw, Volume2, VolumeX } from "lucide-react";
+import {
+  AlertTriangle,
+  ChefHat,
+  RefreshCw,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 
 import styles from "./KitchenHeader.module.css";
 
@@ -10,6 +16,8 @@ function KitchenHeader({
   loading,
 
   soundEnabled,
+
+  onOpenOutOfStock,
 
   onToggleSound,
   onRefresh,
@@ -24,8 +32,6 @@ function KitchenHeader({
         <div>
           <div className={styles.titleRow}>
             <h1>Màn hình Điều phối Bếp (KDS)</h1>
-
-            <span className={styles.liveBadge}>AUTO 5s</span>
           </div>
 
           <p>Theo dõi phiếu bếp theo từng batch gọi món</p>
@@ -50,6 +56,16 @@ function KitchenHeader({
             Sẵn sàng: <strong>{readyCount}</strong>
           </span>
         </div>
+
+        <button
+          type="button"
+          className={styles.stockButton}
+          onClick={onOpenOutOfStock}
+        >
+          <AlertTriangle size={16} />
+
+          <span>Báo hết món</span>
+        </button>
 
         <button
           type="button"

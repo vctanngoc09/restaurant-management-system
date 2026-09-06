@@ -8,6 +8,8 @@ import KitchenColumn from "../../../features/chef/components/KitchenColumn/Kitch
 
 import useKitchenState from "../../../features/chef/hooks/useKitchenState";
 
+import OutOfStockModal from "../../../features/chef/components/OutOfStockModal/OutOfStockModal";
+
 import styles from "./ChefDashboard.module.css";
 
 const DEFAULT_WIDTHS = [33.33, 33.33, 33.34];
@@ -20,6 +22,8 @@ function ChefDashboard() {
   const [orderTypeFilter, setOrderTypeFilter] = useState("all");
 
   const [searchQuery, setSearchQuery] = useState("");
+
+  const [outOfStockOpen, setOutOfStockOpen] = useState(false);
 
   // ==================================================
   // RESIZABLE COLUMNS
@@ -159,6 +163,7 @@ function ChefDashboard() {
         readyCount={kitchen.board.ready.length}
         loading={kitchen.loading}
         soundEnabled={kitchen.soundEnabled}
+        onOpenOutOfStock={() => setOutOfStockOpen(true)}
         onToggleSound={kitchen.toggleSound}
         onRefresh={() => kitchen.reload()}
       />
@@ -263,6 +268,15 @@ function ChefDashboard() {
           </div>
         </div>
       )}
+
+      <OutOfStockModal
+        open={outOfStockOpen}
+        menuItems={kitchen.menuItems}
+        loading={kitchen.menuLoading}
+        stockActionId={kitchen.stockActionId}
+        onToggleStock={kitchen.toggleProductAvailability}
+        onClose={() => setOutOfStockOpen(false)}
+      />
     </main>
   );
 }

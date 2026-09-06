@@ -5,6 +5,10 @@ import { toast } from "react-toastify";
 import restaurantSettingService from "../services/restaurantSettingService";
 import promotionService from "../services/promotionService";
 
+import useRealtimeSubscription from "../../../hooks/useRealtimeSubscription";
+
+import { REALTIME_EVENTS, REALTIME_TOPICS } from "../../../constants/realtime";
+
 // ==================================================
 // EMPTY RESTAURANT FORM
 // ==================================================
@@ -163,9 +167,11 @@ function useRestaurantManagement() {
   // GET /api/admin/promotions
   // ==================================================
 
-  const loadPromotions = useCallback(async () => {
+  const loadPromotions = useCallback(async (silent = false) => {
     try {
-      setPromotionLoading(true);
+      if (!silent) {
+        setPromotionLoading(true);
+      }
 
       const response = await promotionService.getAll();
 
@@ -173,15 +179,36 @@ function useRestaurantManagement() {
     } catch (error) {
       console.error("LOAD PROMOTIONS ERROR:", error);
 
-      toast.error(
-        error.response?.data?.message || "Không thể tải danh sách mã giảm giá.",
-      );
-
-      setPromotions([]);
+      if (!silent) {
+        toast.error(
+          error.response?.data?.message ||
+            "Không thể tải danh sách mã giảm giá.",
+        );
+      }
     } finally {
-      setPromotionLoading(false);
+      if (!silent) {
+        setPromotionLoading(false);
+      }
     }
   }, []);
+
+  // ==================================================
+  // REALTIME PROMOTION USAGE
+  //
+  // Payment success có thể tăng usedCount.
+  // ==================================================
+
+  useRealtimeSubscription(
+    REALTIME_TOPICS.ADMIN,
+
+    (event) => {
+      if (event?.type !== REALTIME_EVENTS.PAYMENT_COMPLETED) {
+        return;
+      }
+
+      loadPromotions(true);
+    },
+  );
 
   // ==================================================
   // INITIAL LOAD

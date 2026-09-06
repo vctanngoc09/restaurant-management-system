@@ -29,6 +29,12 @@ import vn.edu.ut.resto.model.enums.EProductStatus;
 import vn.edu.ut.resto.repository.CategoryRepository;
 import vn.edu.ut.resto.repository.ProductRepository;
 
+import vn.edu.ut.resto.realtime.RealtimeEventType;
+import vn.edu.ut.resto.realtime.RealtimePublisher;
+import vn.edu.ut.resto.realtime.RealtimeTopics;
+
+import vn.edu.ut.resto.realtime.payload.ProductRealtimePayload;
+
 import vn.edu.ut.resto.service.CloudinaryService;
 import vn.edu.ut.resto.service.ProductService;
 
@@ -48,6 +54,9 @@ public class ProductServiceImpl implements ProductService {
 
     @Autowired
     private CloudinaryService cloudinaryService;
+
+    @Autowired
+    private RealtimePublisher realtimePublisher;
 
 
     // =========================
@@ -485,6 +494,7 @@ public class ProductServiceImpl implements ProductService {
     // =========================
 
     @Override
+    @Transactional
     public void deleteProduct(
             Long id
     ) {
@@ -516,8 +526,14 @@ public class ProductServiceImpl implements ProductService {
         );
 
 
-        productRepository.save(
-                product
+        Product savedProduct =
+                productRepository.save(
+                        product
+                );
+
+
+        publishProductAvailabilityChanged(
+                savedProduct
         );
     }
 
@@ -527,6 +543,7 @@ public class ProductServiceImpl implements ProductService {
     // =========================
 
     @Override
+    @Transactional
     public Product restoreProduct(
             Long id
     ) {
@@ -558,20 +575,31 @@ public class ProductServiceImpl implements ProductService {
         );
 
 
-        return productRepository.save(
-                product
+        Product savedProduct =
+                productRepository.save(
+                        product
+                );
+
+
+        publishProductAvailabilityChanged(
+                savedProduct
         );
+
+
+        return savedProduct;
     }
     @Override
+    @Transactional
     public Product toggleAvailability(
             Long id
     ) {
 
         Product product =
                 productRepository
-                        .findById(id)
+                        .findById(
+                                id
+                        )
                         .orElseThrow(() ->
-
                                 new ResourceNotFoundException(
                                         "Không tìm thấy sản phẩm có ID: "
                                                 + id
@@ -579,9 +607,9 @@ public class ProductServiceImpl implements ProductService {
                         );
 
 
-        // =========================
+        // ==================================================
         // INACTIVE
-        // =========================
+        // ==================================================
 
         if (
                 product.getStatus()
@@ -594,9 +622,9 @@ public class ProductServiceImpl implements ProductService {
         }
 
 
-        // =========================
-        // AVAILABLE -> OUT OF STOCK
-        // =========================
+        // ==================================================
+        // TOGGLE
+        // ==================================================
 
         if (
                 product.getStatus()
@@ -606,17 +634,8 @@ public class ProductServiceImpl implements ProductService {
             product.setStatus(
                     EProductStatus.OUT_OF_STOCK
             );
-        }
 
-
-        // =========================
-        // OUT OF STOCK -> AVAILABLE
-        // =========================
-
-        else if (
-                product.getStatus()
-                        == EProductStatus.OUT_OF_STOCK
-        ) {
+        } else {
 
             product.setStatus(
                     EProductStatus.AVAILABLE
@@ -624,8 +643,166 @@ public class ProductServiceImpl implements ProductService {
         }
 
 
-        return productRepository.save(
-                product
+        Product savedProduct =
+                productRepository.save(
+                        product
+                );
+
+
+        // ==================================================
+        // REALTIME
+        // ==================================================
+
+        publishProductAvailabilityChanged(
+                savedProduct
+        );
+
+
+        return savedProduct;
+    }
+
+    @Override
+    @Transactional
+    public Product updateAvailability(
+            Long id,
+            EProductStatus targetStatus
+    ) {
+
+        // ==================================================
+        // VALID TARGET STATUS
+        //
+        // Chef chỉ được:
+        //
+        // AVAILABLE
+        // OUT_OF_STOCK
+        //
+        // Không được INACTIVE.
+        // ==================================================
+
+        if (
+                targetStatus
+                        != EProductStatus.AVAILABLE
+                        &&
+                        targetStatus
+                                != EProductStatus.OUT_OF_STOCK
+        ) {
+
+            throw new InvalidOperationException(
+                    "Chỉ có thể chuyển món sang AVAILABLE hoặc OUT_OF_STOCK."
+            );
+        }
+
+
+        // ==================================================
+        // PRODUCT
+        // ==================================================
+
+        Product product =
+                productRepository
+                        .findById(
+                                id
+                        )
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Không tìm thấy sản phẩm có ID: "
+                                                + id
+                                )
+                        );
+
+
+        // ==================================================
+        // INACTIVE
+        //
+        // Chef không thể tự mở lại món đã bị Admin ngừng bán.
+        // ==================================================
+
+        if (
+                product.getStatus()
+                        == EProductStatus.INACTIVE
+        ) {
+
+            throw new InvalidOperationException(
+                    "Sản phẩm đã ngừng bán, không thể thay đổi trạng thái tại bếp."
+            );
+        }
+
+
+        // ==================================================
+        // IDEMPOTENT
+        //
+        // Ví dụ:
+        //
+        // OUT_OF_STOCK -> OUT_OF_STOCK
+        //
+        // Không thay đổi DB.
+        // Không publish duplicate event.
+        // ==================================================
+
+        if (
+                product.getStatus()
+                        == targetStatus
+        ) {
+
+            return product;
+        }
+
+
+        // ==================================================
+        // UPDATE
+        // ==================================================
+
+        product.setStatus(
+                targetStatus
+        );
+
+
+        Product savedProduct =
+                productRepository.save(
+                        product
+                );
+
+
+        // ==================================================
+        // REALTIME
+        // ==================================================
+
+        publishProductAvailabilityChanged(
+                savedProduct
+        );
+
+
+        return savedProduct;
+    }
+
+    // ==================================================
+// REALTIME - PRODUCT AVAILABILITY
+// ==================================================
+
+    private void publishProductAvailabilityChanged(
+            Product product
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.PRODUCT_AVAILABILITY_CHANGED,
+
+                new ProductRealtimePayload(
+                        product.getId(),
+                        product.getStatus().name()
+                ),
+
+                /*
+                 * WAITER + CASHIER:
+                 * subscribe /topic/menu
+                 *
+                 * CHEF:
+                 * subscribe /topic/kitchen
+                 *
+                 * ADMIN:
+                 * subscribe /topic/admin
+                 */
+                RealtimeTopics.MENU,
+                RealtimeTopics.KITCHEN,
+                RealtimeTopics.ADMIN
         );
     }
 }

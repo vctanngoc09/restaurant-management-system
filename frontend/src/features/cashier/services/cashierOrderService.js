@@ -74,6 +74,22 @@ const cashierOrderService = {
   },
 
   // ==================================================
+  // CANCEL AWAITING PAYMENT ORDER
+  // ==================================================
+
+  async cancel(orderId, reason) {
+    const response = await api.patch(
+      `${CASHIER_ORDER_URL}/${orderId}/cancel`,
+
+      {
+        reason,
+      },
+    );
+
+    return response.data;
+  },
+
+  // ==================================================
   // GET RECEIPT
   //
   // GET

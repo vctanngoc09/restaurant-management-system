@@ -26,6 +26,10 @@ import usePagination from "../../../hooks/usePagination";
 
 import styles from "./Tables.module.css";
 
+import useRealtimeSubscription from "../../../hooks/useRealtimeSubscription";
+
+import { REALTIME_EVENTS, REALTIME_TOPICS } from "../../../constants/realtime";
+
 // =========================
 // EMPTY FORM
 // =========================
@@ -125,6 +129,28 @@ function Tables() {
   useEffect(() => {
     fetchTables();
   }, [fetchTables]);
+
+  // ==================================================
+  // REALTIME TABLE STATUS
+  //
+  // AVAILABLE
+  // OCCUPIED
+  //
+  // Order tạo / Payment hoàn thành
+  // có thể thay đổi trạng thái bàn.
+  // ==================================================
+
+  useRealtimeSubscription(
+    REALTIME_TOPICS.ADMIN,
+
+    (event) => {
+      if (event?.type !== REALTIME_EVENTS.TABLE_STATUS_CHANGED) {
+        return;
+      }
+
+      fetchTables();
+    },
+  );
 
   // =========================
   // FETCH AREAS

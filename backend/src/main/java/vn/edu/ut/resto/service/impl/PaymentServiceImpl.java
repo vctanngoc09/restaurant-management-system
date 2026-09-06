@@ -36,6 +36,14 @@ import vn.edu.ut.resto.repository.PromotionRepository;
 import vn.edu.ut.resto.repository.RestaurantSettingRepository;
 import vn.edu.ut.resto.repository.RestaurantTableRepository;
 
+import vn.edu.ut.resto.realtime.RealtimeEventType;
+import vn.edu.ut.resto.realtime.RealtimePublisher;
+import vn.edu.ut.resto.realtime.RealtimeTopics;
+
+import vn.edu.ut.resto.realtime.payload.OrderRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.PaymentRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.TableRealtimePayload;
+
 import vn.edu.ut.resto.service.OrderService;
 import vn.edu.ut.resto.service.PaymentService;
 import vn.edu.ut.resto.service.PromotionService;
@@ -85,6 +93,9 @@ public class PaymentServiceImpl
 
     @Autowired
     private PayOSPaymentService payOSPaymentService;
+
+    @Autowired
+    private RealtimePublisher realtimePublisher;
 
 
     // ==================================================
@@ -517,9 +528,43 @@ public class PaymentServiceImpl
         orderRepository.flush();
 
 
-        // ==================================================
-        // SEND TAKE AWAY / DELIVERY TO KITCHEN
-        // ==================================================
+    // ==================================================
+    // REALTIME - PAYMENT COMPLETED
+    // ==================================================
+
+        publishPaymentCompleted(
+                savedPayment,
+                order
+        );
+
+
+    // ==================================================
+    // REALTIME - ORDER STATUS CHANGED
+    // ==================================================
+
+        publishOrderStatusChanged(
+                order
+        );
+
+
+    // ==================================================
+    // REALTIME - TABLE AVAILABLE
+    // ==================================================
+
+        if (
+                order.getOrderType()
+                        == EOrderType.DINE_IN
+        ) {
+
+            publishTableStatusChanged(
+                    order.getTable()
+            );
+        }
+
+
+    // ==================================================
+    // SEND TAKE AWAY / DELIVERY TO KITCHEN
+    // ==================================================
 
         if (
                 order.getOrderType()
@@ -686,5 +731,102 @@ public class PaymentServiceImpl
                         payment,
                         setting
                 );
+    }
+
+    // ==================================================
+// REALTIME
+// ==================================================
+
+    private OrderRealtimePayload toOrderRealtimePayload(
+            Order order
+    ) {
+
+        Long tableId =
+                order.getTable() != null
+                        ? order.getTable().getId()
+                        : null;
+
+        return new OrderRealtimePayload(
+                order.getId(),
+                tableId,
+                order.getOrderType(),
+                order.getStatus()
+        );
+    }
+
+
+// ==================================================
+// PAYMENT COMPLETED
+// ==================================================
+
+    private void publishPaymentCompleted(
+            Payment payment,
+            Order order
+    ) {
+
+        Long tableId =
+                order.getTable() != null
+                        ? order.getTable().getId()
+                        : null;
+
+        realtimePublisher.publish(
+                RealtimeEventType.PAYMENT_COMPLETED,
+
+                new PaymentRealtimePayload(
+                        payment.getId(),
+                        order.getId(),
+                        tableId,
+                        payment.getPaymentStatus().name(),
+                        order.getStatus().name()
+                ),
+
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // ORDER STATUS
+    // ==================================================
+
+    private void publishOrderStatusChanged(
+            Order order
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_STATUS_CHANGED,
+
+                toOrderRealtimePayload(
+                        order
+                ),
+
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // TABLE STATUS
+    // ==================================================
+
+    private void publishTableStatusChanged(
+            RestaurantTable table
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.TABLE_STATUS_CHANGED,
+
+                new TableRealtimePayload(
+                        table.getId(),
+                        table.getStatus().name()
+                ),
+
+                RealtimeTopics.TABLES,
+                RealtimeTopics.ADMIN
+        );
     }
 }

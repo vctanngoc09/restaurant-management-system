@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import useAuth from "../../../hooks/useAuth";
 
@@ -113,26 +113,7 @@ function WaiterDashboard() {
     return total + order.items.filter((item) => item.status === "ready").length;
   }, 0);
 
-  // ==================================================
-  // POLLING
-  //
-  // Khi ở màn quản lý Order,
-  // refresh 5 giây/lần để nhận READY.
-  // ==================================================
-
-  useEffect(() => {
-    if (viewMode !== "orders") {
-      return undefined;
-    }
-
-    waiter.reloadTables();
-
-    const interval = setInterval(() => {
-      waiter.reloadTables();
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [viewMode, waiter.reloadTables]);
+  
 
   // ==================================================
   // SELECT TABLE

@@ -4,6 +4,10 @@ import { toast } from "react-toastify";
 
 import chefService from "../services/chefService";
 
+import useRealtimeSubscription from "../../../hooks/useRealtimeSubscription";
+
+import { REALTIME_EVENTS, REALTIME_TOPICS } from "../../../constants/realtime";
+
 // ==================================================
 // ORDER TYPE
 // ==================================================
@@ -30,6 +34,50 @@ function normalizeOrderType(type) {
 
 function normalizeItemStatus(status) {
   return status?.toLowerCase() || "pending";
+}
+
+// ==================================================
+// PRODUCT STATUS
+// ==================================================
+
+function normalizeProductStatus(status) {
+  switch (status) {
+    case "AVAILABLE":
+      return "in_stock";
+
+    case "OUT_OF_STOCK":
+      return "out_of_stock";
+
+    case "INACTIVE":
+      return "inactive";
+
+    default:
+      return "out_of_stock";
+  }
+}
+
+// ==================================================
+// MENU ITEM
+// ==================================================
+
+function normalizeMenuItem(product) {
+  return {
+    id: product.id,
+
+    name: product.name,
+
+    price: Number(product.price) || 0,
+
+    urlImg: product.urlImg || null,
+
+    categoryId: product.categoryId,
+
+    categoryName: product.categoryName || "Chưa phân loại",
+
+    status: normalizeProductStatus(product.status),
+
+    productStatus: product.status,
+  };
 }
 
 // ==================================================
@@ -153,6 +201,16 @@ function useKitchenState() {
   const [actionKey, setActionKey] = useState(null);
 
   // ==================================================
+  // PRODUCTS
+  // ==================================================
+
+  const [menuItems, setMenuItems] = useState([]);
+
+  const [menuLoading, setMenuLoading] = useState(false);
+
+  const [stockActionId, setStockActionId] = useState(null);
+
+  // ==================================================
   // SOUND
   // ==================================================
 
@@ -172,9 +230,45 @@ function useKitchenState() {
   // Dành cho notification sau này.
   // ==================================================
 
+  const realtimeRefreshRef = useRef(null);
+
   const previousWaitingIds = useRef(new Set());
 
   const initializedRef = useRef(false);
+
+  // ==================================================
+  // LOAD CHEF MENU
+  // ==================================================
+
+  const loadMenu = useCallback(async (silent = false) => {
+    try {
+      if (!silent) {
+        setMenuLoading(true);
+      }
+
+      const response = await chefService.getProducts();
+
+      const products = Array.isArray(response?.data) ? response.data : [];
+
+      const normalized = products
+        .map(normalizeMenuItem)
+        .filter((item) => item.productStatus !== "INACTIVE");
+
+      setMenuItems(normalized);
+    } catch (apiError) {
+      console.error("LOAD CHEF MENU ERROR:", apiError);
+
+      if (!silent) {
+        toast.error(
+          apiError.response?.data?.message || "Không thể tải danh sách món.",
+        );
+      }
+    } finally {
+      if (!silent) {
+        setMenuLoading(false);
+      }
+    }
+  }, []);
 
   // ==================================================
   // LOAD BOARD
@@ -287,6 +381,64 @@ function useKitchenState() {
     [soundEnabled],
   );
 
+  const scheduleRealtimeBoardReload = useCallback(() => {
+    if (realtimeRefreshRef.current) {
+      clearTimeout(realtimeRefreshRef.current);
+    }
+
+    realtimeRefreshRef.current = setTimeout(() => {
+      loadBoard(true);
+    }, 120);
+  }, [loadBoard]);
+
+  useRealtimeSubscription(REALTIME_TOPICS.KITCHEN, (event) => {
+    switch (event?.type) {
+      case REALTIME_EVENTS.KITCHEN_TICKET_CREATED:
+      case REALTIME_EVENTS.KITCHEN_TICKET_UPDATED:
+      case REALTIME_EVENTS.ORDER_ITEM_STATUS_CHANGED:
+      case REALTIME_EVENTS.ORDER_STATUS_CHANGED:
+        scheduleRealtimeBoardReload();
+        break;
+
+      case REALTIME_EVENTS.PRODUCT_AVAILABILITY_CHANGED: {
+        const productId = event?.data?.productId;
+
+        const status = event?.data?.status;
+
+        if (productId == null || !status) {
+          break;
+        }
+
+        setMenuItems((prev) =>
+          prev.map((item) =>
+            String(item.id) === String(productId)
+              ? {
+                  ...item,
+
+                  productStatus: status,
+
+                  status: normalizeProductStatus(status),
+                }
+              : item,
+          ),
+        );
+
+        break;
+      }
+
+      default:
+        break;
+    }
+  });
+
+  useEffect(() => {
+    return () => {
+      if (realtimeRefreshRef.current) {
+        clearTimeout(realtimeRefreshRef.current);
+      }
+    };
+  }, []);
+
   // ==================================================
   // INITIAL LOAD
   // +
@@ -299,12 +451,8 @@ function useKitchenState() {
   useEffect(() => {
     loadBoard();
 
-    const interval = setInterval(() => {
-      loadBoard(true);
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [loadBoard]);
+    loadMenu();
+  }, [loadBoard, loadMenu]);
 
   // ==================================================
   // TIMER
@@ -537,6 +685,76 @@ function useKitchenState() {
   };
 
   // ==================================================
+  // TOGGLE PRODUCT AVAILABILITY
+  //
+  // AVAILABLE
+  // <-> OUT_OF_STOCK
+  // ==================================================
+
+  const toggleProductAvailability = async (product) => {
+    if (!product?.id) {
+      return null;
+    }
+
+    if (stockActionId === product.id) {
+      return null;
+    }
+
+    const currentlyOut =
+      product.productStatus === "OUT_OF_STOCK" ||
+      product.status === "out_of_stock";
+
+    const targetStatus = currentlyOut ? "AVAILABLE" : "OUT_OF_STOCK";
+
+    try {
+      setStockActionId(product.id);
+
+      const response = await chefService.updateProductAvailability(
+        product.id,
+        targetStatus,
+      );
+
+      const updatedProduct = response?.data;
+
+      // ==============================================
+      // OPTIMISTIC/RESPONSE UPDATE
+      //
+      // WebSocket cũng sẽ cập nhật lại,
+      // nhưng cập nhật ngay để UI phản hồi tức thì.
+      // ==============================================
+
+      if (updatedProduct) {
+        setMenuItems((prev) =>
+          prev.map((item) =>
+            String(item.id) === String(product.id)
+              ? normalizeMenuItem(updatedProduct)
+              : item,
+          ),
+        );
+      }
+
+      if (targetStatus === "OUT_OF_STOCK") {
+        toast.warning(`Đã báo hết món ${product.name}.`);
+      } else {
+        toast.success(`${product.name} đã sẵn sàng để bán lại.`);
+      }
+
+      return updatedProduct;
+    } catch (apiError) {
+      console.error("UPDATE PRODUCT AVAILABILITY ERROR:", apiError);
+
+      toast.error(
+        apiError.response?.data?.message ||
+          "Không thể cập nhật trạng thái món.",
+      );
+
+      return null;
+    } finally {
+      setStockActionId(null);
+    }
+  };
+
+  // ==================================================
   // RETURN
   // ==================================================
 
@@ -550,6 +768,16 @@ function useKitchenState() {
     error,
 
     actionKey,
+
+    menuItems,
+
+    menuLoading,
+
+    stockActionId,
+
+    toggleProductAvailability,
+
+    reloadMenu: loadMenu,
 
     soundEnabled,
 

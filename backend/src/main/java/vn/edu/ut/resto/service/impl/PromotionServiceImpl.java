@@ -482,4 +482,84 @@ public class PromotionServiceImpl
 
         return value.trim();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Promotion> getCurrentlyAvailablePromotions() {
+
+        LocalDateTime now =
+                LocalDateTime.now();
+
+
+        return promotionRepository
+                .findAll()
+                .stream()
+
+                // =========================================
+                // ACTIVE
+                // =========================================
+
+                .filter(
+                        promotion ->
+                                Boolean.TRUE.equals(
+                                        promotion.getActive()
+                                )
+                )
+
+                // =========================================
+                // START TIME
+                // =========================================
+
+                .filter(
+                        promotion ->
+                                promotion.getStartAt() != null
+                                        &&
+                                        !now.isBefore(
+                                                promotion.getStartAt()
+                                        )
+                )
+
+                // =========================================
+                // END TIME
+                // =========================================
+
+                .filter(
+                        promotion ->
+                                promotion.getEndAt() != null
+                                        &&
+                                        !now.isAfter(
+                                                promotion.getEndAt()
+                                        )
+                )
+
+                // =========================================
+                // USAGE LIMIT
+                // =========================================
+
+                .filter(
+                        promotion -> {
+
+                            if (
+                                    promotion.getUsageLimit()
+                                            == null
+                            ) {
+                                return true;
+                            }
+
+
+                            int usedCount =
+                                    promotion.getUsedCount()
+                                            != null
+                                            ? promotion.getUsedCount()
+                                            : 0;
+
+
+                            return usedCount
+                                    <
+                                    promotion.getUsageLimit();
+                        }
+                )
+
+                .toList();
+    }
 }

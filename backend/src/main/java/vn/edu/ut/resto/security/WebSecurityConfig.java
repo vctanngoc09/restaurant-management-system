@@ -120,6 +120,12 @@ public class WebSecurityConfig {
                                 .permitAll()
 
                                 .requestMatchers(
+                                        "/ws",
+                                        "/ws/**"
+                                )
+                                .permitAll()
+
+                                .requestMatchers(
                                         "/api/admin/**"
                                 )
                                 .hasRole("ADMIN")

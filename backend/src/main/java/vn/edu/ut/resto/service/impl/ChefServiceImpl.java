@@ -20,6 +20,14 @@ import vn.edu.ut.resto.repository.KitchenTicketRepository;
 import vn.edu.ut.resto.repository.OrderItemRepository;
 import vn.edu.ut.resto.repository.OrderRepository;
 
+import vn.edu.ut.resto.realtime.RealtimeEventType;
+import vn.edu.ut.resto.realtime.RealtimePublisher;
+import vn.edu.ut.resto.realtime.RealtimeTopics;
+
+import vn.edu.ut.resto.realtime.payload.KitchenTicketRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.OrderItemRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.OrderRealtimePayload;
+
 import vn.edu.ut.resto.service.ChefService;
 
 import java.time.LocalDateTime;
@@ -27,6 +35,7 @@ import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.ArrayList;
 
 
 @Service
@@ -62,6 +71,9 @@ public class ChefServiceImpl
     @Autowired
     private OrderRepository orderRepository;
 
+    @Autowired
+    private RealtimePublisher realtimePublisher;
+
 
     // ==================================================
     // WAITING
@@ -73,8 +85,9 @@ public class ChefServiceImpl
     getWaitingTickets() {
 
         return kitchenTicketRepository
-                .findByStatusOrderByFiredAtAscIdAsc(
-                        EKitchenTicketStatus.WAITING
+                .findByStatusAndOrder_StatusNotOrderByFiredAtAscIdAsc(
+                        EKitchenTicketStatus.WAITING,
+                        EOrderStatus.CANCELLED
                 );
     }
 
@@ -89,8 +102,9 @@ public class ChefServiceImpl
     getProcessingTickets() {
 
         return kitchenTicketRepository
-                .findByStatusOrderByStartedAtAscIdAsc(
-                        EKitchenTicketStatus.PROCESSING
+                .findByStatusAndOrder_StatusNotOrderByStartedAtAscIdAsc(
+                        EKitchenTicketStatus.PROCESSING,
+                        EOrderStatus.CANCELLED
                 );
     }
 
@@ -105,8 +119,9 @@ public class ChefServiceImpl
     getReadyTickets() {
 
         return kitchenTicketRepository
-                .findByStatusOrderByReadyAtAscIdAsc(
-                        EKitchenTicketStatus.READY
+                .findByStatusAndOrder_StatusNotOrderByReadyAtAscIdAsc(
+                        EKitchenTicketStatus.READY,
+                        EOrderStatus.CANCELLED
                 );
     }
 
@@ -211,14 +226,14 @@ public class ChefServiceImpl
         );
 
 
+        boolean orderStatusChanged = false;
+
+
         // ==================================================
         // ORDER
         //
         // First ticket:
         // PENDING -> PROCESSING
-        //
-        // Add-on ticket:
-        // PROCESSING -> PROCESSING
         // ==================================================
 
         if (
@@ -234,13 +249,49 @@ public class ChefServiceImpl
             orderRepository.save(
                     order
             );
+
+
+            orderStatusChanged = true;
         }
 
 
-        return kitchenTicketRepository
-                .save(
+        // ==================================================
+        // SAVE TICKET
+        // ==================================================
+
+        KitchenTicket savedTicket =
+                kitchenTicketRepository.save(
                         ticket
                 );
+
+
+        // ==================================================
+        // REALTIME - TICKET
+        //
+        // WAITING -> PROCESSING
+        // ==================================================
+
+        publishKitchenTicketUpdated(
+                savedTicket
+        );
+
+
+        // ==================================================
+        // REALTIME - ORDER
+        //
+        // Chỉ publish nếu status thực sự đổi.
+        // Add-on ticket sẽ không phát duplicate.
+        // ==================================================
+
+        if (orderStatusChanged) {
+
+            publishOrderStatusChanged(
+                    order
+            );
+        }
+
+
+        return savedTicket;
     }
 
 
@@ -392,6 +443,14 @@ public class ChefServiceImpl
                 item
         );
 
+        // ==================================================
+        // REALTIME - ITEM STATUS
+        // ==================================================
+
+        publishOrderItemStatusChanged(
+                item
+        );
+
 
         // ==================================================
         // TICKET ALL KITCHEN FINISHED?
@@ -419,8 +478,20 @@ public class ChefServiceImpl
             );
 
 
-            kitchenTicketRepository.save(
-                    ticket
+            KitchenTicket savedTicket =
+                    kitchenTicketRepository.save(
+                            ticket
+                    );
+
+
+            // ==============================================
+            // REALTIME
+            //
+            // PROCESSING -> READY
+            // ==============================================
+
+            publishKitchenTicketUpdated(
+                    savedTicket
             );
         }
 
@@ -514,11 +585,19 @@ public class ChefServiceImpl
             );
         }
 
+        List<OrderItem> changedItems =
+                new ArrayList<>();
+
+
         for (
                 OrderItem item
                 : items
         ) {
 
+            /*
+             * SERVED:
+             * không đụng nữa.
+             */
             if (
                     item.getStatus()
                             == EOrderItemStatus.SERVED
@@ -528,8 +607,26 @@ public class ChefServiceImpl
             }
 
 
+            /*
+             * READY sẵn rồi:
+             * không publish duplicate event.
+             */
+            if (
+                    item.getStatus()
+                            == EOrderItemStatus.READY
+            ) {
+
+                continue;
+            }
+
+
             item.setStatus(
                     EOrderItemStatus.READY
+            );
+
+
+            changedItems.add(
+                    item
             );
         }
 
@@ -537,6 +634,21 @@ public class ChefServiceImpl
         orderItemRepository.saveAll(
                 items
         );
+
+
+        // ==================================================
+        // REALTIME - ITEMS READY
+        // ==================================================
+
+        for (
+                OrderItem changedItem
+                : changedItems
+        ) {
+
+            publishOrderItemStatusChanged(
+                    changedItem
+            );
+        }
 
 
         ticket.setStatus(
@@ -549,8 +661,18 @@ public class ChefServiceImpl
         );
 
 
-        kitchenTicketRepository.save(
-                ticket
+        KitchenTicket savedTicket =
+                kitchenTicketRepository.save(
+                        ticket
+                );
+
+
+        // ==================================================
+        // REALTIME - TICKET READY
+        // ==================================================
+
+        publishKitchenTicketUpdated(
+                savedTicket
         );
 
 
@@ -563,5 +685,103 @@ public class ChefServiceImpl
                                 "Không tìm thấy phiếu bếp sau khi cập nhật."
                         )
                 );
+    }
+
+    // ==================================================
+    // REALTIME
+    // ==================================================
+
+    private OrderRealtimePayload toOrderRealtimePayload(
+            Order order
+    ) {
+
+        Long tableId =
+                order.getTable() != null
+                        ? order.getTable().getId()
+                        : null;
+
+        return new OrderRealtimePayload(
+                order.getId(),
+                tableId,
+                order.getOrderType(),
+                order.getStatus()
+        );
+    }
+
+
+// ==================================================
+// ORDER STATUS CHANGED
+// ==================================================
+
+    private void publishOrderStatusChanged(
+            Order order
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_STATUS_CHANGED,
+
+                toOrderRealtimePayload(order),
+
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+// ==================================================
+// KITCHEN TICKET UPDATED
+// ==================================================
+
+    private void publishKitchenTicketUpdated(
+            KitchenTicket ticket
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.KITCHEN_TICKET_UPDATED,
+
+                new KitchenTicketRealtimePayload(
+                        ticket.getId(),
+                        ticket.getOrder().getId(),
+                        ticket.getBatchNumber(),
+                        ticket.getStatus().name()
+                ),
+
+                RealtimeTopics.KITCHEN,
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // ORDER ITEM STATUS CHANGED
+    // ==================================================
+
+    private void publishOrderItemStatusChanged(
+            OrderItem item
+    ) {
+
+        Long ticketId =
+                item.getKitchenTicket() != null
+                        ? item.getKitchenTicket().getId()
+                        : null;
+
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_ITEM_STATUS_CHANGED,
+
+                new OrderItemRealtimePayload(
+                        item.getId(),
+                        item.getOrder().getId(),
+                        ticketId,
+                        item.getStatus().name()
+                ),
+
+                RealtimeTopics.KITCHEN,
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
     }
 }

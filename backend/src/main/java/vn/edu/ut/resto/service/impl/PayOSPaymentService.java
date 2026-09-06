@@ -37,6 +37,14 @@ import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
 import vn.payos.model.webhooks.Webhook;
 import vn.payos.model.webhooks.WebhookData;
 
+import vn.edu.ut.resto.realtime.RealtimeEventType;
+import vn.edu.ut.resto.realtime.RealtimePublisher;
+import vn.edu.ut.resto.realtime.RealtimeTopics;
+
+import vn.edu.ut.resto.realtime.payload.OrderRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.PaymentRealtimePayload;
+import vn.edu.ut.resto.realtime.payload.TableRealtimePayload;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -54,6 +62,7 @@ public class PayOSPaymentService {
     private final RestaurantTableRepository tableRepository;
     private final PromotionService promotionService;
     private final OrderService orderService;
+    private final RealtimePublisher realtimePublisher;
 
     @Value("${payos.return-url:http://localhost:5173/cashier}")
     private String returnUrl;
@@ -72,7 +81,10 @@ public class PayOSPaymentService {
             PromotionRepository promotionRepository,
             RestaurantTableRepository tableRepository,
             PromotionService promotionService,
-            OrderService orderService) {
+            OrderService orderService,
+            RealtimePublisher realtimePublisher
+    ) {
+
         this.payOS = payOS;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
@@ -81,6 +93,7 @@ public class PayOSPaymentService {
         this.tableRepository = tableRepository;
         this.promotionService = promotionService;
         this.orderService = orderService;
+        this.realtimePublisher = realtimePublisher;
     }
 
     @Transactional
@@ -230,6 +243,190 @@ public class PayOSPaymentService {
             throw new InvalidOperationException(
                     "Không thể kiểm tra/hủy VietQR cũ trên PayOS. Tạm thời chưa thể nhận tiền mặt: "
                             + error.getMessage());
+        }
+    }
+
+    // ==================================================
+    // CANCEL PENDING VIETQR FOR ORDER CANCELLATION
+    //
+    // Dùng khi ADMIN hủy Order.
+    //
+    // An toàn:
+    // - PAID       -> KHÔNG cho hủy Order
+    // - UNDERPAID  -> KHÔNG cho hủy Order
+    // - PENDING    -> cancel trên PayOS trước
+    // - terminal   -> đồng bộ local rồi cho tiếp tục
+    // ==================================================
+
+    @Transactional
+    public void cancelPendingForOrderCancellation(
+            Long orderId
+    ) {
+
+        Payment pending =
+                paymentRepository
+                        .findFirstByOrder_IdAndPaymentMethodAndPaymentStatusOrderByIdDesc(
+                                orderId,
+                                EPaymentMethod.VIETQR,
+                                EPaymentStatus.PENDING
+                        )
+                        .orElse(null);
+
+
+        if (pending == null) {
+            return;
+        }
+
+
+        // ==================================================
+        // INVALID LOCAL PAYMENT
+        // ==================================================
+
+        if (pending.getPayosOrderCode() == null) {
+
+            pending.setPaymentStatus(
+                    EPaymentStatus.FAILED
+            );
+
+
+            pending.setFailureReason(
+                    "Giao dịch VietQR thiếu PayOS orderCode."
+            );
+
+
+            paymentRepository.save(
+                    pending
+            );
+
+
+            return;
+        }
+
+
+        try {
+
+            PaymentLink current =
+                    payOS
+                            .paymentRequests()
+                            .get(
+                                    pending.getPayosOrderCode()
+                            );
+
+
+            // ==================================================
+            // ALREADY PAID
+            // ==================================================
+
+            if (
+                    current.getStatus()
+                            == PaymentLinkStatus.PAID
+            ) {
+
+                throw new InvalidOperationException(
+                        "Đơn hàng đã được thanh toán bằng VietQR, "
+                                + "không thể hủy đơn. "
+                                + "Vui lòng thực hiện quy trình hoàn tiền."
+                );
+            }
+
+
+            // ==================================================
+            // UNDERPAID
+            // ==================================================
+
+            if (
+                    current.getStatus()
+                            == PaymentLinkStatus.UNDERPAID
+            ) {
+
+                throw new InvalidOperationException(
+                        "Giao dịch VietQR đã nhận một phần tiền, "
+                                + "không thể tự động hủy đơn."
+                );
+            }
+
+
+            // ==================================================
+            // ACTIVE QR
+            // ==================================================
+
+            if (
+                    isPendingProviderStatus(
+                            current.getStatus()
+                    )
+            ) {
+
+                PaymentLink cancelled =
+                        payOS
+                                .paymentRequests()
+                                .cancel(
+                                        pending.getPayosOrderCode(),
+                                        "Huy don hang #" + orderId
+                                );
+
+
+                // Có thể khách vừa thanh toán
+                // đúng lúc Admin bấm Hủy.
+
+                if (
+                        cancelled.getStatus()
+                                == PaymentLinkStatus.PAID
+                ) {
+
+                    throw new InvalidOperationException(
+                            "VietQR vừa được thanh toán, "
+                                    + "không thể hủy đơn."
+                    );
+                }
+
+
+                if (
+                        cancelled.getStatus()
+                                == PaymentLinkStatus.UNDERPAID
+                                ||
+                                isPendingProviderStatus(
+                                        cancelled.getStatus()
+                                )
+                ) {
+
+                    throw new InvalidOperationException(
+                            "Chưa thể xác nhận hủy VietQR trên PayOS. "
+                                    + "Đơn hàng chưa được hủy."
+                    );
+                }
+
+
+                applyTerminalStatus(
+                        pending,
+                        cancelled.getStatus()
+                );
+
+
+                return;
+            }
+
+
+            // Provider đã terminal từ trước.
+            applyTerminalStatus(
+                    pending,
+                    current.getStatus()
+            );
+
+        } catch (
+                InvalidOperationException error
+        ) {
+
+            throw error;
+
+        } catch (
+                PayOSException error
+        ) {
+
+            throw new InvalidOperationException(
+                    "Không thể kiểm tra/hủy VietQR trên PayOS. "
+                            + "Đơn hàng chưa được hủy: "
+                            + error.getMessage()
+            );
         }
     }
 
@@ -414,13 +611,71 @@ public class PayOSPaymentService {
             order.setStatus(EOrderStatus.PENDING);
         }
 
-        paymentRepository.save(payment);
+        paymentRepository.save(
+                payment
+        );
+
         orderRepository.flush();
 
-        if (order.getOrderType() == EOrderType.TAKE_AWAY
-                || order.getOrderType() == EOrderType.DELIVERY) {
-            orderService.fireUnfiredItemsToKitchen(order.getId());
+
+        // ==================================================
+        // REALTIME - PAYMENT COMPLETED
+        // ==================================================
+
+        publishPaymentCompleted(
+                payment,
+                order
+        );
+
+
+        // ==================================================
+        // REALTIME - ORDER STATUS
+        //
+        // DINE_IN:
+        // AWAITING_PAYMENT -> COMPLETED
+        //
+        // TAKE_AWAY / DELIVERY:
+        // AWAITING_PAYMENT -> PENDING
+        // ==================================================
+
+        publishOrderStatusChanged(
+                order
+        );
+
+
+        // ==================================================
+        // REALTIME - TABLE AVAILABLE
+        // ==================================================
+
+        if (
+                order.getOrderType()
+                        == EOrderType.DINE_IN
+        ) {
+
+            publishTableStatusChanged(
+                    order.getTable()
+            );
         }
+
+
+        // ==================================================
+        // SEND TO KITCHEN AFTER PAYMENT
+        // ==================================================
+
+        if (
+                order.getOrderType()
+                        == EOrderType.TAKE_AWAY
+                        ||
+                        order.getOrderType()
+                                == EOrderType.DELIVERY
+        ) {
+
+            orderService
+                    .fireUnfiredItemsToKitchen(
+                            order.getId()
+                    );
+        }
+
 
         return payment;
     }
@@ -532,6 +787,103 @@ public class PayOSPaymentService {
             throw new UnauthorizedException("Không xác định được thu ngân đang đăng nhập.");
         }
         return authentication.getName();
+    }
+
+    // ==================================================
+    // REALTIME
+    // ==================================================
+
+    private OrderRealtimePayload toOrderRealtimePayload(
+            Order order
+    ) {
+
+        Long tableId =
+                order.getTable() != null
+                        ? order.getTable().getId()
+                        : null;
+
+        return new OrderRealtimePayload(
+                order.getId(),
+                tableId,
+                order.getOrderType(),
+                order.getStatus()
+        );
+    }
+
+
+    // ==================================================
+    // PAYMENT COMPLETED
+    // ==================================================
+
+    private void publishPaymentCompleted(
+            Payment payment,
+            Order order
+    ) {
+
+        Long tableId =
+                order.getTable() != null
+                        ? order.getTable().getId()
+                        : null;
+
+        realtimePublisher.publish(
+                RealtimeEventType.PAYMENT_COMPLETED,
+
+                new PaymentRealtimePayload(
+                        payment.getId(),
+                        order.getId(),
+                        tableId,
+                        payment.getPaymentStatus().name(),
+                        order.getStatus().name()
+                ),
+
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // ORDER STATUS
+    // ==================================================
+
+    private void publishOrderStatusChanged(
+            Order order
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.ORDER_STATUS_CHANGED,
+
+                toOrderRealtimePayload(
+                        order
+                ),
+
+                RealtimeTopics.WAITER,
+                RealtimeTopics.CASHIER,
+                RealtimeTopics.ADMIN
+        );
+    }
+
+
+    // ==================================================
+    // TABLE STATUS
+    // ==================================================
+
+    private void publishTableStatusChanged(
+            RestaurantTable table
+    ) {
+
+        realtimePublisher.publish(
+                RealtimeEventType.TABLE_STATUS_CHANGED,
+
+                new TableRealtimePayload(
+                        table.getId(),
+                        table.getStatus().name()
+                ),
+
+                RealtimeTopics.TABLES,
+                RealtimeTopics.ADMIN
+        );
     }
 
     private static class Pricing {

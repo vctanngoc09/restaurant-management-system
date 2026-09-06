@@ -119,6 +119,8 @@ function ReceiptPrintModal({
 
   restaurantSetting = null,
 
+  receiptLoader = cashierOrderService.getReceipt,
+
   onClose,
 }) {
   // ==================================================
@@ -202,7 +204,7 @@ function ReceiptPrintModal({
 
         setError("");
 
-        const response = await cashierOrderService.getReceipt(backendOrderId);
+        const response = await receiptLoader(backendOrderId);
 
         if (cancelled) {
           return;
@@ -251,7 +253,7 @@ function ReceiptPrintModal({
     return () => {
       cancelled = true;
     };
-  }, [open, orderId, receiptProp, selectedOrder?.backendId]);
+  }, [open, orderId, receiptProp, selectedOrder?.backendId, receiptLoader]);
 
   // ==================================================
   // CLOSED

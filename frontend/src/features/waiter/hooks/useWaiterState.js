@@ -6,6 +6,10 @@ import waiterMenuService from "../services/waiterMenuService";
 import waiterTableService from "../services/waiterTableService";
 import waiterOrderService from "../services/waiterOrderService";
 
+import useRealtimeSubscription from "../../../hooks/useRealtimeSubscription";
+
+import { REALTIME_TOPICS } from "../../../constants/realtime";
+
 // ==================================================
 // TABLE STATUS
 // BACKEND -> FRONTEND
@@ -360,13 +364,17 @@ function useWaiterState() {
 
   const sendingRef = useRef(false);
 
+  const realtimeTablesTimerRef = useRef(null);
+
   // ==================================================
   // LOAD MENU
   // ==================================================
 
-  const loadMenu = useCallback(async () => {
+  const loadMenu = useCallback(async (silent = false) => {
     try {
-      setMenuLoading(true);
+      if (!silent) {
+        setMenuLoading(true);
+      }
 
       setMenuError(null);
 
@@ -375,9 +383,7 @@ function useWaiterState() {
       const productList = Array.isArray(response?.data) ? response.data : [];
 
       const normalizedMenu = productList
-
         .map(normalizeMenuItem)
-
         .filter((item) => item.productStatus !== "INACTIVE");
 
       setMenuItems(normalizedMenu);
@@ -391,11 +397,13 @@ function useWaiterState() {
 
       setMenuError(message);
 
-      setMenuItems([]);
-
-      toast.error(message);
+      if (!silent) {
+        toast.error(message);
+      }
     } finally {
-      setMenuLoading(false);
+      if (!silent) {
+        setMenuLoading(false);
+      }
     }
   }, []);
 
@@ -510,41 +518,74 @@ function useWaiterState() {
   // LOAD TABLES
   // ==================================================
 
-  const loadTables = useCallback(async () => {
-    try {
-      setTablesLoading(true);
+  const loadTables = useCallback(
+    async (silent = false) => {
+      try {
+        if (!silent) {
+          setTablesLoading(true);
+        }
 
-      setTablesError(null);
+        setTablesError(null);
 
-      const response = await waiterTableService.getAll({
-        page: 0,
-        size: 50,
-      });
+        const response = await waiterTableService.getAll({
+          page: 0,
+          size: 50,
+        });
 
-      const pageData = response?.data;
+        const pageData = response?.data;
 
-      const tableList = pageData?.content || pageData?.items || [];
+        const tableList = pageData?.content || pageData?.items || [];
 
-      const normalizedTables = tableList.map(normalizeTable);
+        const normalizedTables = tableList.map(normalizeTable);
 
-      setTables(normalizedTables);
+        setTables(normalizedTables);
 
-      await loadActiveOrders(normalizedTables);
-    } catch (error) {
-      console.error("LOAD WAITER DATA ERROR:", error);
+        await loadActiveOrders(normalizedTables);
+      } catch (error) {
+        console.error("LOAD WAITER DATA ERROR:", error);
 
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        "Không thể tải sơ đồ bàn.";
+        const message =
+          error.response?.data?.message ||
+          error.message ||
+          "Không thể tải sơ đồ bàn.";
 
-      setTablesError(message);
+        setTablesError(message);
 
-      toast.error(message);
-    } finally {
-      setTablesLoading(false);
+        if (!silent) {
+          toast.error(message);
+        }
+      } finally {
+        if (!silent) {
+          setTablesLoading(false);
+        }
+      }
+    },
+    [loadActiveOrders],
+  );
+
+  const scheduleRealtimeTablesReload = useCallback(() => {
+    if (realtimeTablesTimerRef.current) {
+      clearTimeout(realtimeTablesTimerRef.current);
     }
-  }, [loadActiveOrders]);
+
+    realtimeTablesTimerRef.current = setTimeout(() => {
+      loadTables(true);
+    }, 120);
+  }, [loadTables]);
+
+  useRealtimeSubscription(REALTIME_TOPICS.WAITER, () => {
+    scheduleRealtimeTablesReload();
+  });
+
+  useRealtimeSubscription(REALTIME_TOPICS.TABLES, () => {
+    scheduleRealtimeTablesReload();
+  });
+
+  useRealtimeSubscription(REALTIME_TOPICS.MENU, (event) => {
+    if (event?.type === "PRODUCT_AVAILABILITY_CHANGED") {
+      loadMenu(true);
+    }
+  });
 
   // ==================================================
   // INITIAL LOAD
@@ -557,6 +598,14 @@ function useWaiterState() {
   useEffect(() => {
     loadMenu();
   }, [loadMenu]);
+
+  useEffect(() => {
+    return () => {
+      if (realtimeTablesTimerRef.current) {
+        clearTimeout(realtimeTablesTimerRef.current);
+      }
+    };
+  }, []);
 
   // ==================================================
   // FIND ACTIVE ORDER

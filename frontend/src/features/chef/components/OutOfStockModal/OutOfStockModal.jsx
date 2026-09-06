@@ -1,13 +1,24 @@
-import { AlertTriangle, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  LoaderCircle,
+  PackageX,
+  X,
+} from "lucide-react";
 
 import styles from "./OutOfStockModal.module.css";
 
 function OutOfStockModal({
   open,
 
-  menuItems,
+  menuItems = [],
+
+  loading = false,
+
+  stockActionId = null,
 
   onToggleStock,
+
   onClose,
 }) {
   if (!open) {
@@ -20,6 +31,8 @@ function OutOfStockModal({
         className={styles.modal}
         onMouseDown={(event) => event.stopPropagation()}
       >
+        {/* HEADER */}
+
         <div className={styles.header}>
           <div>
             <AlertTriangle size={20} />
@@ -32,38 +45,78 @@ function OutOfStockModal({
           </button>
         </div>
 
+        {/* BODY */}
+
         <div className={styles.body}>
           <p className={styles.description}>
-            Bật hoặc tắt trạng thái phục vụ món ăn. Món được báo hết sẽ không
-            còn khả dụng khi nhân viên tạo đơn mới.
+            Bếp có thể báo hết món ngay lập tức. Món được báo hết sẽ không còn
+            khả dụng khi nhân viên tạo đơn mới.
           </p>
 
-          <div className={styles.menuList}>
-            {menuItems.map((item) => {
-              const outOfStock = item.status === "out_of_stock";
+          {loading ? (
+            <div className={styles.description}>Đang tải danh sách món...</div>
+          ) : menuItems.length === 0 ? (
+            <div className={styles.description}>
+              Không có món nào để hiển thị.
+            </div>
+          ) : (
+            <div className={styles.menuList}>
+              {menuItems.map((item) => {
+                const outOfStock = item.status === "out_of_stock";
 
-              return (
-                <div key={item.id} className={styles.menuItem}>
-                  <div>
-                    <strong>{item.name}</strong>
+                const updating = String(stockActionId) === String(item.id);
 
-                    <span>{item.price.toLocaleString("vi-VN")}đ</span>
+                return (
+                  <div key={item.id} className={styles.menuItem}>
+                    <div>
+                      <strong>{item.name}</strong>
+
+                      <span>{item.price.toLocaleString("vi-VN")}đ</span>
+
+                      <small
+                        className={
+                          outOfStock
+                            ? styles.outOfStockStatus
+                            : styles.availableStatus
+                        }
+                      >
+                        {outOfStock ? "● Đang hết món" : "● Đang bán"}
+                      </small>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={updating}
+                      className={
+                        outOfStock ? styles.outButton : styles.availableButton
+                      }
+                      onClick={() => onToggleStock(item)}
+                    >
+                      {updating ? (
+                        <>
+                          <LoaderCircle size={15} />
+                          Đang cập nhật...
+                        </>
+                      ) : outOfStock ? (
+                        <>
+                          <CheckCircle2 size={15} />
+                          Bật bán lại
+                        </>
+                      ) : (
+                        <>
+                          <PackageX size={15} />
+                          Báo hết
+                        </>
+                      )}
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    className={
-                      outOfStock ? styles.outButton : styles.availableButton
-                    }
-                    onClick={() => onToggleStock(item.id)}
-                  >
-                    {outOfStock ? "Đã Hết • Bật lại" : "Sẵn Sàng"}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
+
+        {/* FOOTER */}
 
         <div className={styles.footer}>
           <button type="button" onClick={onClose}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 import cashierMenuService from "../services/cashierMenuService";
@@ -8,6 +8,12 @@ import cashierOrderService from "../services/cashierOrderService";
 import restaurantSettingService from "../../../services/restaurantSettingService";
 
 import promotionService from "../../../services/promotionService";
+
+import cashierPromotionService from "../services/cashierPromotionService";
+
+import useRealtimeSubscription from "../../../hooks/useRealtimeSubscription";
+
+import { REALTIME_EVENTS, REALTIME_TOPICS } from "../../../constants/realtime";
 
 // ==================================================
 // NORMALIZE PRODUCT STATUS
@@ -444,6 +450,8 @@ const useCashierState = () => {
 
   const [promotions, setPromotions] = useState([]);
 
+  const realtimeOrdersTimerRef = useRef(null);
+
   // ==================================================
   // MODAL
   // ==================================================
@@ -486,13 +494,13 @@ const useCashierState = () => {
 
   const loadPromotions = useCallback(async () => {
     try {
-      const response = await promotionService.getAll();
+      const response = await cashierPromotionService.getAll();
 
       const list = Array.isArray(response?.data) ? response.data : [];
 
       setPromotions(list);
     } catch (error) {
-      console.error("LOAD PROMOTIONS ERROR:", error);
+      console.error("LOAD CASHIER PROMOTIONS ERROR:", error);
 
       setPromotions([]);
     }
@@ -669,9 +677,11 @@ const useCashierState = () => {
   // LOAD MENU
   // ==================================================
 
-  const loadMenu = useCallback(async () => {
+  const loadMenu = useCallback(async (silent = false) => {
     try {
-      setMenuLoading(true);
+      if (!silent) {
+        setMenuLoading(true);
+      }
 
       setMenuError(null);
 
@@ -694,11 +704,13 @@ const useCashierState = () => {
 
       setMenuError(message);
 
-      setMenuItems([]);
-
-      toast.error(message);
+      if (!silent) {
+        toast.error(message);
+      }
     } finally {
-      setMenuLoading(false);
+      if (!silent) {
+        setMenuLoading(false);
+      }
     }
   }, []);
 
@@ -706,45 +718,88 @@ const useCashierState = () => {
   // LOAD TABLES
   // ==================================================
 
-  const loadTables = useCallback(async () => {
-    try {
-      setTablesLoading(true);
+  const loadTables = useCallback(
+    async (silent = false) => {
+      try {
+        if (!silent) {
+          setTablesLoading(true);
+        }
 
-      setTablesError(null);
+        setTablesError(null);
 
-      const response = await cashierTableService.getAll({
-        page: 0,
-        size: 50,
-      });
+        const response = await cashierTableService.getAll({
+          page: 0,
+          size: 50,
+        });
 
-      const pageData = response?.data;
+        const pageData = response?.data;
 
-      const tableList = Array.isArray(pageData)
-        ? pageData
-        : pageData?.content || pageData?.items || [];
+        const tableList = Array.isArray(pageData)
+          ? pageData
+          : pageData?.content || pageData?.items || [];
 
-      const normalizedTables = tableList
-        .map(normalizeTable)
-        .filter((table) => table.status !== "inactive");
+        const normalizedTables = tableList
+          .map(normalizeTable)
+          .filter((table) => table.status !== "inactive");
 
-      setTables(normalizedTables);
+        setTables(normalizedTables);
 
-      await loadActiveOrders(normalizedTables);
-    } catch (error) {
-      console.error("LOAD CASHIER TABLES ERROR:", error);
+        await loadActiveOrders(normalizedTables);
+      } catch (error) {
+        console.error("LOAD CASHIER TABLES ERROR:", error);
 
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        "Không thể tải sơ đồ bàn.";
+        const message =
+          error.response?.data?.message ||
+          error.message ||
+          "Không thể tải sơ đồ bàn.";
 
-      setTablesError(message);
+        setTablesError(message);
 
-      toast.error(message);
-    } finally {
-      setTablesLoading(false);
+        if (!silent) {
+          toast.error(message);
+        }
+      } finally {
+        if (!silent) {
+          setTablesLoading(false);
+        }
+      }
+    },
+    [loadActiveOrders],
+  );
+
+  const scheduleRealtimeOrdersReload = useCallback(() => {
+    if (realtimeOrdersTimerRef.current) {
+      clearTimeout(realtimeOrdersTimerRef.current);
     }
-  }, [loadActiveOrders]);
+
+    realtimeOrdersTimerRef.current = setTimeout(() => {
+      void Promise.allSettled([loadTables(true), loadTakeAwayOrders()]);
+    }, 120);
+  }, [loadTables, loadTakeAwayOrders]);
+
+  useRealtimeSubscription(REALTIME_TOPICS.CASHIER, () => {
+    scheduleRealtimeOrdersReload();
+  });
+
+  useRealtimeSubscription(REALTIME_TOPICS.TABLES, (event) => {
+    if (event?.type === REALTIME_EVENTS.TABLE_STATUS_CHANGED) {
+      scheduleRealtimeOrdersReload();
+    }
+  });
+
+  useRealtimeSubscription(REALTIME_TOPICS.MENU, (event) => {
+    if (event?.type === REALTIME_EVENTS.PRODUCT_AVAILABILITY_CHANGED) {
+      loadMenu(true);
+    }
+  });
+
+  useEffect(() => {
+    return () => {
+      if (realtimeOrdersTimerRef.current) {
+        clearTimeout(realtimeOrdersTimerRef.current);
+      }
+    };
+  }, []);
 
   // ==================================================
   // INITIAL LOAD
@@ -1945,6 +2000,66 @@ const useCashierState = () => {
   };
 
   // ==================================================
+  // CANCEL AWAITING PAYMENT ORDER
+  //
+  // Dùng khi cashier đang ở màn thanh toán nhưng
+  // khách đổi ý / nhập nhầm / không tiếp tục thanh toán.
+  // Backend là nguồn sự thật:
+  // AWAITING_PAYMENT -> CANCELLED
+  // DINE_IN -> TABLE AVAILABLE
+  // Pending VietQR -> cancel trước khi hủy order
+  // ==================================================
+
+  const cancelAwaitingPaymentOrder = async ({ orderId, reason }) => {
+    if (!orderId) {
+      toast.error("Không tìm thấy ID đơn hàng.");
+      return null;
+    }
+
+    const normalizedReason = reason?.trim();
+
+    if (!normalizedReason) {
+      toast.warning("Vui lòng nhập lý do hủy đơn.");
+      return null;
+    }
+
+    try {
+      const response = await cashierOrderService.cancel(
+        orderId,
+        normalizedReason,
+      );
+
+      const cancelledOrder = normalizeOrder(response?.data);
+
+      if (!cancelledOrder) {
+        throw new Error("Backend không trả về thông tin đơn hàng sau khi hủy.");
+      }
+
+      await Promise.allSettled([loadTables(true), loadTakeAwayOrders()]);
+
+      // Clear selection sau khi backend đã hủy thành công.
+      setSelectedOrder(null);
+      setSelectedTable(null);
+      setDraftShippingDetail(null);
+      setBillingPreparing(false);
+
+      toast.success(`Đã hủy đơn ${cancelledOrder.id}.`);
+
+      return cancelledOrder;
+    } catch (error) {
+      console.error("CANCEL CASHIER ORDER ERROR:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Không thể hủy đơn hàng.",
+      );
+
+      return null;
+    }
+  };
+
+  // ==================================================
   // SERVE ITEM
   //
   // READY
@@ -2100,6 +2215,7 @@ const useCashierState = () => {
     createVietQr,
     getVietQrStatus,
     completeVietQr,
+    cancelAwaitingPaymentOrder,
 
     serveItem,
 

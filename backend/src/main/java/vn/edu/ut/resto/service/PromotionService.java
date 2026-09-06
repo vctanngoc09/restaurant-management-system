@@ -47,4 +47,6 @@ public interface PromotionService {
             Promotion promotion,
             BigDecimal subtotal
     );
+
+    List<Promotion> getCurrentlyAvailablePromotions();
 }

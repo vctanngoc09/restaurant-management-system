@@ -24,6 +24,10 @@ import usePagination from "../../../hooks/usePagination";
 
 import styles from "./Menu.module.css";
 
+import useRealtimeSubscription from "../../../hooks/useRealtimeSubscription";
+
+import { REALTIME_EVENTS, REALTIME_TOPICS } from "../../../constants/realtime";
+
 // =============================
 // EMPTY FORM
 // =============================
@@ -185,6 +189,31 @@ function Menu() {
     });
   }, [fetchProducts]);
 
+  // ==================================================
+  // REALTIME PRODUCT AVAILABILITY
+  //
+  // Chef:
+  // AVAILABLE <-> OUT_OF_STOCK
+  //
+  // Backend:
+  // PRODUCT_AVAILABILITY_CHANGED
+  // -> /topic/admin
+  // ==================================================
+
+  useRealtimeSubscription(
+    REALTIME_TOPICS.ADMIN,
+
+    (event) => {
+      if (event?.type !== REALTIME_EVENTS.PRODUCT_AVAILABILITY_CHANGED) {
+        return;
+      }
+
+      fetchProducts({
+        showLoading: false,
+      });
+    },
+  );
+
   // =============================
   // CATEGORY CHANGED
   // =============================
@@ -260,13 +289,11 @@ function Menu() {
   const handleSave = async (event) => {
     event.preventDefault();
 
-
     const name = menuForm.name.trim();
 
     const price = Number(menuForm.price);
 
     const categoryId = Number(menuForm.categoryId);
-
 
     if (!name) {
       toast.error("Vui lòng nhập tên món ăn.");
@@ -280,13 +307,11 @@ function Menu() {
       return;
     }
 
-
     if (Number.isNaN(categoryId) || categoryId <= 0) {
       toast.error("Vui lòng chọn danh mục.");
 
       return;
     }
-
 
     const selectedCategory = categories.find(
       (category) => Number(category.id) === categoryId,
@@ -297,7 +322,6 @@ function Menu() {
 
       return;
     }
-
 
     const payload = {
       name,
@@ -312,7 +336,6 @@ function Menu() {
     };
 
     try {
-
       if (editingItem) {
         await productService.update(editingItem.id, payload);
 

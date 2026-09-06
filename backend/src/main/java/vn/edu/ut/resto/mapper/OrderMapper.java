@@ -40,58 +40,10 @@ public class OrderMapper {
     ) {
 
         OrderResponse response =
-                new OrderResponse();
+                toSummaryResponse(
+                        order
+                );
 
-
-        response.setId(
-                order.getId()
-        );
-
-        response.setCreatedAt(
-                order.getCreatedAt()
-        );
-
-        response.setOrderType(
-                order.getOrderType()
-        );
-
-        response.setStatus(
-                order.getStatus()
-        );
-
-        response.setNote(
-                order.getNote()
-        );
-
-        response.setTotalPrice(
-                order.getTotalPrice()
-        );
-
-        if (order.getTable() != null) {
-
-            response.setTableId(
-                    order.getTable()
-                            .getId()
-            );
-
-            response.setTableNumber(
-                    order.getTable()
-                            .getTableNumber()
-            );
-        }
-
-        if (order.getUser() != null) {
-
-            response.setStaffId(
-                    order.getUser()
-                            .getId()
-            );
-
-            response.setStaffName(
-                    order.getUser()
-                            .getFullName()
-            );
-        }
 
         if (order.getOrderItems() != null) {
 
@@ -103,7 +55,10 @@ public class OrderMapper {
                             )
                             .toList();
 
-            response.setItems(items);
+
+            response.setItems(
+                    items
+            );
 
         } else {
 
@@ -111,6 +66,78 @@ public class OrderMapper {
                     List.of()
             );
         }
+
+
+        return response;
+    }
+
+    public OrderResponse toSummaryResponse(
+            Order order
+    ) {
+
+        OrderResponse response =
+                new OrderResponse();
+
+
+        response.setId(
+                order.getId()
+        );
+
+
+        response.setCreatedAt(
+                order.getCreatedAt()
+        );
+
+
+        response.setOrderType(
+                order.getOrderType()
+        );
+
+
+        response.setStatus(
+                order.getStatus()
+        );
+
+
+        response.setNote(
+                order.getNote()
+        );
+
+
+        response.setTotalPrice(
+                order.getTotalPrice()
+        );
+
+
+        if (order.getTable() != null) {
+
+            response.setTableId(
+                    order.getTable()
+                            .getId()
+            );
+
+
+            response.setTableNumber(
+                    order.getTable()
+                            .getTableNumber()
+            );
+        }
+
+
+        if (order.getUser() != null) {
+
+            response.setStaffId(
+                    order.getUser()
+                            .getId()
+            );
+
+
+            response.setStaffName(
+                    order.getUser()
+                            .getFullName()
+            );
+        }
+
 
         if (order.getShippingDetail() != null) {
 
@@ -120,6 +147,11 @@ public class OrderMapper {
                     )
             );
         }
+
+
+        response.setItems(
+                List.of()
+        );
 
 
         return response;

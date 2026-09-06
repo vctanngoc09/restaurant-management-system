@@ -35,4 +35,9 @@ public interface ProductService {
     Product restoreProduct(Long id);
 
     Product toggleAvailability(Long id);
+
+    Product updateAvailability(
+            Long id,
+            EProductStatus status
+    );
 }

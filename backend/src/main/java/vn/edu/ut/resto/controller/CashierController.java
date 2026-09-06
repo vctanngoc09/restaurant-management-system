@@ -26,6 +26,8 @@ import vn.edu.ut.resto.model.Order;
 import vn.edu.ut.resto.model.enums.EOrderType;
 
 import vn.edu.ut.resto.service.CashierService;
+import vn.edu.ut.resto.dto.request.CancelOrderRequest;
+import vn.edu.ut.resto.service.OrderCancellationService;
 
 import java.util.List;
 
@@ -44,6 +46,10 @@ public class CashierController {
 
     @Autowired
     private OrderMapper orderMapper;
+
+    @Autowired
+    private OrderCancellationService
+            orderCancellationService;
 
 
     // ==================================================
@@ -345,6 +351,52 @@ public class CashierController {
                         200,
                         "Lấy hóa đơn thanh toán thành công!",
                         response
+                )
+        );
+    }
+
+    // ==================================================
+// CANCEL AWAITING PAYMENT ORDER
+//
+// PATCH
+// /api/cashier/orders/{orderId}/cancel
+// ==================================================
+
+    @PatchMapping(
+            "/{orderId}/cancel"
+    )
+    public ResponseEntity<
+            ApiResponse<OrderResponse>
+            >
+    cancelAwaitingPaymentOrder(
+
+            @PathVariable
+            Long orderId,
+
+            @Valid
+            @RequestBody
+            CancelOrderRequest request
+    ) {
+
+        Order order =
+                orderCancellationService
+                        .cancelAwaitingPaymentOrder(
+                                orderId,
+                                request.getReason()
+                        );
+
+
+        return ResponseEntity.ok(
+
+                new ApiResponse<>(
+
+                        200,
+
+                        "Đã hủy đơn chờ thanh toán!",
+
+                        orderMapper.toResponse(
+                                order
+                        )
                 )
         );
     }
