@@ -13,10 +13,10 @@
   border-radius: var(--radius-lg);
 
   transition:
-          transform var(--transition-fast),
-          box-shadow var(--transition-fast),
-          border-color var(--transition-fast),
-          opacity var(--transition-fast);
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast),
+    border-color var(--transition-fast),
+    opacity var(--transition-fast);
 }
 
 .card:hover {
@@ -25,16 +25,13 @@
   box-shadow: var(--shadow-sm);
 }
 
-
 /* =========================
    STATUS BACKGROUND
 ========================= */
 
 .empty {
-  background:
-          var(--color-background-soft);
+  background: var(--color-background-soft);
 }
-
 
 /* OCCUPIED */
 
@@ -44,7 +41,6 @@
   border-color: #c7d2fe;
 }
 
-
 /* MAINTENANCE */
 
 .maintenance {
@@ -52,7 +48,6 @@
 
   border-color: #fde68a;
 }
-
 
 /* INACTIVE */
 
@@ -63,7 +58,6 @@
 
   opacity: 0.72;
 }
-
 
 /* =========================
    TOP
@@ -83,22 +77,18 @@
 
   gap: 7px;
 
-  color:
-          var(--color-text-primary);
+  color: var(--color-text-primary);
 }
 
 .tableName svg {
-  color:
-          var(--color-text-muted);
+  color: var(--color-text-muted);
 }
 
 .tableName strong {
   font-size: 15px;
 
-  font-weight:
-          var(--font-weight-extrabold);
+  font-weight: var(--font-weight-extrabold);
 }
-
 
 /* =========================
    AREA BADGE
@@ -115,19 +105,16 @@
 
   overflow: hidden;
 
-  border-radius:
-          var(--radius-full);
+  border-radius: var(--radius-full);
 
   font-size: 9px;
 
-  font-weight:
-          var(--font-weight-bold);
+  font-weight: var(--font-weight-bold);
 
   text-overflow: ellipsis;
 
   white-space: nowrap;
 }
-
 
 /* INDOOR */
 
@@ -136,10 +123,8 @@
 
   background: #ffffff;
 
-  border:
-          1px solid #e2e8f0;
+  border: 1px solid #e2e8f0;
 }
-
 
 /* OUTDOOR */
 
@@ -148,10 +133,8 @@
 
   background: #ecfdf5;
 
-  border:
-          1px solid #a7f3d0;
+  border: 1px solid #a7f3d0;
 }
-
 
 /* =========================
    CONTENT
@@ -165,7 +148,6 @@
 
   justify-content: center;
 }
-
 
 /* =========================
    STATUS ROW
@@ -187,21 +169,17 @@
   border-radius: 50%;
 }
 
-
 /* AVAILABLE */
 
 .emptyDot {
   background: #10b981;
 }
 
-
 /* OCCUPIED */
 
 .occupiedDot {
-  background:
-          var(--color-primary);
+  background: var(--color-primary);
 }
-
 
 /* MAINTENANCE */
 
@@ -209,28 +187,23 @@
   background: #f59e0b;
 }
 
-
 /* INACTIVE */
 
 .inactiveDot {
   background: #94a3b8;
 }
 
-
 /* =========================
    STATUS LABEL
 ========================= */
 
 .statusLabel {
-  color:
-          var(--color-text-secondary);
+  color: var(--color-text-secondary);
 
   font-size: 10px;
 
-  font-weight:
-          var(--font-weight-semibold);
+  font-weight: var(--font-weight-semibold);
 }
-
 
 /* =========================
    OCCUPIED INFO
@@ -253,29 +226,24 @@
 
   gap: 5px;
 
-  color:
-          var(--color-text-secondary);
+  color: var(--color-text-secondary);
 
   font-size: 10px;
 }
 
 .occupiedInfo svg {
-  color:
-          var(--color-primary);
+  color: var(--color-primary);
 }
 
 .occupiedInfo strong {
   width: 100%;
 
-  color:
-          var(--color-text-primary);
+  color: var(--color-text-primary);
 
   font-size: 14px;
 
-  font-weight:
-          var(--font-weight-extrabold);
+  font-weight: var(--font-weight-extrabold);
 }
-
 
 /* =========================
    READY TEXT
@@ -284,12 +252,10 @@
 .readyText {
   margin-top: 11px;
 
-  color:
-          var(--color-text-muted);
+  color: var(--color-text-muted);
 
   font-size: 10px;
 }
-
 
 /* =========================
    FOOTER
@@ -304,28 +270,20 @@
 
   padding-top: 12px;
 
-  border-top:
-          1px solid
-          rgba(203, 213, 225, 0.7);
+  border-top: 1px solid rgba(203, 213, 225, 0.7);
 }
-
 
 /* =========================
    TABLE ID
 ========================= */
 
 .tableId {
-  color:
-          var(--color-text-muted);
+  color: var(--color-text-muted);
 
-  font-family:
-          "SFMono-Regular",
-          Consolas,
-          monospace;
+  font-family: "SFMono-Regular", Consolas, monospace;
 
   font-size: 9px;
 }
-
 
 /* =========================
    RESTORE BUTTON
@@ -345,18 +303,16 @@
 
   background: #ecfdf5;
 
-  border:
-          1px solid #a7f3d0;
+  border: 1px solid #a7f3d0;
 
-  border-radius:
-          var(--radius-md);
+  border-radius: var(--radius-md);
 
   cursor: pointer;
 
   transition:
-          background var(--transition-fast),
-          border-color var(--transition-fast),
-          transform var(--transition-fast);
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .restoreButton:hover {
@@ -364,11 +320,52 @@
 
   border-color: #6ee7b7;
 
-  transform:
-          translateY(-1px);
+  transform: translateY(-1px);
 }
 
 .restoreButton:active {
-  transform:
-          translateY(0);
+  transform: translateY(0);
+}
+
+/* ==================================================
+   QR ACTION BUTTON
+================================================== */
+
+.qrActionButton {
+  width: 32px;
+  height: 32px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  color: #4f46e5;
+
+  background: #eef2ff;
+
+  border: 1px solid #c7d2fe;
+  border-radius: var(--radius-md);
+
+  cursor: pointer;
+
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.qrActionButton:hover {
+  color: #4338ca;
+
+  background: #e0e7ff;
+
+  border-color: #a5b4fc;
+
+  transform: translateY(-1px);
+}
+
+.qrActionButton:active {
+  transform: translateY(0);
 }

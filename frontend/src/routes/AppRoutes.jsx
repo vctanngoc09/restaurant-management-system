@@ -28,6 +28,9 @@ import ChefDashboard from "../pages/chef/ChefDashboard/ChefDashboard";
 
 import WaiterDashboard from "../pages/waiter/WaiterDashboard/WaiterDashboard";
 import AdminLayout from "../layouts/AdminLayout";
+
+import PublicTable from "../pages/public/PublicTable/PublicTable";
+
 function AppRoutes() {
   const { isAuthenticated, roles } = useAuth();
 
@@ -41,6 +44,8 @@ function AppRoutes() {
           ROOT
       ========================= */}
       <Route path="/" element={<Navigate to={rootRedirect} replace />} />
+
+      <Route path="/table/:qrToken" element={<PublicTable />} />
 
       {/* =========================
           PUBLIC

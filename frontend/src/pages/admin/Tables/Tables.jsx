@@ -14,6 +14,8 @@ import TableCard from "../../../features/admin/components/tables/TableCard/Table
 
 import TableFormModal from "../../../features/admin/components/tables/TableFormModal/TableFormModal";
 
+import TableDetailModal from "../../../features/admin/components/tables/TableDetailModal/TableDetailModal";
+
 import ManageAreasButton from "../../../features/admin/components/areas/ManageAreasButton/ManageAreasButton";
 
 import AreaManagementModal from "../../../features/admin/components/areas/AreaManagementModal/AreaManagementModal";
@@ -71,6 +73,10 @@ function Tables() {
   const [tableForm, setTableForm] = useState(EMPTY_TABLE_FORM);
 
   const [isAreaModalOpen, setIsAreaModalOpen] = useState(false);
+
+  const [selectedTableDetail, setSelectedTableDetail] = useState(null);
+
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // =========================
   // PAGINATION
@@ -200,6 +206,12 @@ function Tables() {
     });
 
     setIsModalOpen(true);
+  };
+
+  const handleOpenDetail = (table) => {
+    setSelectedTableDetail(table);
+
+    setIsDetailModalOpen(true);
   };
 
   // =========================
@@ -593,6 +605,7 @@ function Tables() {
                 <TableCard
                   key={table.id}
                   table={table}
+                  onView={handleOpenDetail}
                   onEdit={handleOpenEdit}
                   onDelete={handleDelete}
                   onRestore={handleRestore}
@@ -610,6 +623,20 @@ function Tables() {
           </>
         )}
       </section>
+
+      {/* ==================================================
+          TABLE DETAIL + QR MODAL
+      ================================================== */}
+
+      <TableDetailModal
+        open={isDetailModalOpen}
+        table={selectedTableDetail}
+        onClose={() => {
+          setIsDetailModalOpen(false);
+
+          setSelectedTableDetail(null);
+        }}
+      />
 
       {/* =========================
           ADD / EDIT MODAL

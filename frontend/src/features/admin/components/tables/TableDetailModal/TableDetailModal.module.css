@@ -1,0 +1,711 @@
+/* ==================================================
+   BACKDROP
+================================================== */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+
+  z-index: var(--z-modal-backdrop);
+
+  display: grid;
+  place-items: center;
+
+  padding: 20px;
+
+  background: rgba(15, 23, 42, 0.52);
+
+  backdrop-filter: blur(3px);
+}
+
+/* ==================================================
+   MODAL
+================================================== */
+
+.modal {
+  width: min(760px, 100%);
+
+  overflow: hidden;
+
+  background: var(--color-surface);
+
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+
+  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.2);
+
+  animation: modalAppear 0.18s ease-out;
+}
+
+@keyframes modalAppear {
+  from {
+    opacity: 0;
+
+    transform: translateY(8px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==================================================
+   HEADER
+================================================== */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 19px 21px;
+
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.headerInfo {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+}
+
+.headerIcon {
+  width: 43px;
+  height: 43px;
+
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  color: var(--color-primary);
+
+  background: var(--color-primary-light);
+
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+}
+
+.badge {
+  display: inline-flex;
+
+  padding: 3px 7px;
+
+  color: var(--color-primary);
+
+  background: var(--color-primary-light);
+
+  border-radius: var(--radius-full);
+
+  font-size: 8px;
+  font-weight: 800;
+
+  text-transform: uppercase;
+}
+
+.header h2 {
+  margin: 4px 0 0;
+
+  color: var(--color-text-primary);
+
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.header p {
+  margin: 3px 0 0;
+
+  color: var(--color-text-muted);
+
+  font-size: 9px;
+}
+
+.closeButton {
+  width: 35px;
+  height: 35px;
+
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  color: var(--color-text-muted);
+
+  background: var(--color-background-soft);
+
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  color: var(--color-text-primary);
+
+  background: #ffffff;
+}
+
+/* ==================================================
+   CONTENT
+================================================== */
+
+.content {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.05fr)
+    minmax(300px, 0.95fr);
+
+  background: #f8fafc;
+}
+
+/* ==================================================
+   INFO PANEL
+================================================== */
+
+.infoPanel {
+  padding: 22px;
+
+  border-right: 1px solid var(--color-border-light);
+}
+
+.tableHero {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  padding-bottom: 17px;
+
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tableIcon {
+  width: 49px;
+  height: 49px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--color-primary);
+
+  background: #eef2ff;
+
+  border: 1px solid #c7d2fe;
+  border-radius: 14px;
+}
+
+.tableHero > div:last-child {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+}
+
+.tableHero span {
+  color: #94a3b8;
+
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.tableHero strong {
+  color: #172033;
+
+  font-size: 22px;
+  font-weight: 850;
+}
+
+/* ==================================================
+   INFO GRID
+================================================== */
+
+.infoGrid {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 9px;
+
+  margin-top: 16px;
+}
+
+.infoItem {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  min-width: 0;
+
+  padding: 11px;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.infoIcon {
+  width: 32px;
+  height: 32px;
+
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  color: #6366f1;
+
+  background: #eef2ff;
+
+  border-radius: 8px;
+}
+
+.infoItem > div:last-child {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+}
+
+.infoItem span {
+  color: #94a3b8;
+
+  font-size: 8px;
+}
+
+.infoItem strong {
+  overflow: hidden;
+
+  color: #334155;
+
+  font-size: 10px;
+  font-weight: 750;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==================================================
+   STATUS
+================================================== */
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  margin-top: 10px;
+  padding: 11px 12px;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.statusRow > span {
+  color: #64748b;
+
+  font-size: 9px;
+}
+
+.statusRow strong {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+
+  padding: 5px 8px;
+
+  border-radius: 999px;
+
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.statusRow strong i {
+  width: 6px;
+  height: 6px;
+
+  display: block;
+
+  border-radius: 50%;
+
+  background: currentColor;
+}
+
+.availableStatus {
+  color: #047857;
+
+  background: #ecfdf5;
+}
+
+.occupiedStatus {
+  color: #4f46e5;
+
+  background: #eef2ff;
+}
+
+.maintenanceStatus {
+  color: #b45309;
+
+  background: #fffbeb;
+}
+
+.inactiveStatus {
+  color: #64748b;
+
+  background: #f1f5f9;
+}
+
+/* ==================================================
+   GUIDE
+================================================== */
+
+.guideBox {
+  margin-top: 15px;
+  padding: 13px;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+}
+
+.guideBox strong {
+  display: block;
+
+  margin-bottom: 5px;
+
+  color: #334155;
+
+  font-size: 10px;
+}
+
+.guideBox p {
+  margin: 0;
+
+  color: #64748b;
+
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.guideBox b {
+  color: #4338ca;
+}
+
+/* ==================================================
+   QR PANEL
+================================================== */
+
+.qrPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  padding: 22px;
+}
+
+.qrTitle {
+  width: 100%;
+
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+
+  margin-bottom: 13px;
+
+  color: var(--color-primary);
+}
+
+.qrTitle > div {
+  display: flex;
+  flex-direction: column;
+
+  gap: 2px;
+}
+
+.qrTitle strong {
+  color: #1e293b;
+
+  font-size: 11px;
+}
+
+.qrTitle span {
+  color: #94a3b8;
+
+  font-size: 8px;
+}
+
+/* ==================================================
+   QR FRAME
+================================================== */
+
+.qrFrame {
+  width: 230px;
+  height: 230px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 10px;
+
+  background: #ffffff;
+
+  border: 1px solid #dbe2ea;
+  border-radius: 15px;
+
+  box-shadow: 0 8px 25px rgba(15, 23, 42, 0.06);
+}
+
+.qrImage {
+  width: 100%;
+  height: 100%;
+
+  display: block;
+
+  object-fit: contain;
+
+  image-rendering: crisp-edges;
+}
+
+.qrLoading,
+.qrError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 9px;
+
+  color: #94a3b8;
+
+  font-size: 9px;
+}
+
+.spinner {
+  width: 25px;
+  height: 25px;
+
+  border: 3px solid #e2e8f0;
+
+  border-top-color: var(--color-primary);
+
+  border-radius: 50%;
+
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==================================================
+   TABLE LABEL
+================================================== */
+
+.qrTableLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 2px;
+
+  margin-top: 9px;
+
+  text-align: center;
+}
+
+.qrTableLabel span {
+  color: #6366f1;
+
+  font-size: 8px;
+  font-weight: 800;
+
+  letter-spacing: 0.7px;
+}
+
+.qrTableLabel strong {
+  color: #172033;
+
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.qrTableLabel small {
+  color: #94a3b8;
+
+  font-size: 8px;
+}
+
+/* ==================================================
+   DOWNLOAD
+================================================== */
+
+.downloadButton {
+  width: 100%;
+  min-height: 40px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 7px;
+
+  margin-top: 15px;
+
+  color: #ffffff;
+
+  background: var(--color-primary);
+
+  border: 1px solid var(--color-primary);
+  border-radius: 10px;
+
+  font-size: 10px;
+  font-weight: 750;
+
+  cursor: pointer;
+
+  transition:
+    background 0.16s ease,
+    transform 0.16s ease;
+}
+
+.downloadButton:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+
+  transform: translateY(-1px);
+}
+
+.downloadButton:disabled {
+  cursor: not-allowed;
+
+  opacity: 0.55;
+}
+
+.downloadHint {
+  margin: 7px 0 0;
+
+  color: #94a3b8;
+
+  font-size: 8px;
+
+  text-align: center;
+}
+
+.downloadHint strong {
+  color: #64748b;
+}
+
+/* ==================================================
+   FOOTER
+================================================== */
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 14px 21px;
+
+  background: #ffffff;
+
+  border-top: 1px solid var(--color-border-light);
+}
+
+.footer span {
+  color: #94a3b8;
+
+  font-size: 8px;
+}
+
+.doneButton {
+  min-height: 36px;
+
+  padding: 0 15px;
+
+  color: #475569;
+
+  background: #ffffff;
+
+  border: 1px solid #dbe2ea;
+  border-radius: 9px;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.doneButton:hover {
+  color: #4338ca;
+
+  background: #eef2ff;
+
+  border-color: #c7d2fe;
+}
+
+/* ==================================================
+   RESPONSIVE
+================================================== */
+
+@media (max-width: 700px) {
+  .backdrop {
+    padding: 10px;
+  }
+
+  .modal {
+    max-height: 94dvh;
+
+    overflow-y: auto;
+  }
+
+  .content {
+    grid-template-columns: 1fr;
+  }
+
+  .infoPanel {
+    border-right: none;
+
+    border-bottom: 1px solid var(--color-border-light);
+  }
+
+  .footer {
+    align-items: stretch;
+
+    flex-direction: column;
+  }
+
+  .doneButton {
+    width: 100%;
+  }
+}
+
+@media (max-width: 430px) {
+  .infoGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .qrFrame {
+    width: min(230px, 100%);
+    height: auto;
+
+    aspect-ratio: 1;
+  }
+}

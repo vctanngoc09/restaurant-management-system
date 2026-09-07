@@ -790,19 +790,10 @@ public class ProductServiceImpl implements ProductService {
                         product.getStatus().name()
                 ),
 
-                /*
-                 * WAITER + CASHIER:
-                 * subscribe /topic/menu
-                 *
-                 * CHEF:
-                 * subscribe /topic/kitchen
-                 *
-                 * ADMIN:
-                 * subscribe /topic/admin
-                 */
                 RealtimeTopics.MENU,
                 RealtimeTopics.KITCHEN,
-                RealtimeTopics.ADMIN
+                RealtimeTopics.ADMIN,
+                RealtimeTopics.PUBLIC_MENU
         );
     }
 }

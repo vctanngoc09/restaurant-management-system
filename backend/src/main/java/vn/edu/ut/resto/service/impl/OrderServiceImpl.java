@@ -1589,40 +1589,69 @@ public class OrderServiceImpl
     ) {
 
         OrderRealtimePayload payload =
-                toOrderRealtimePayload(order);
+                toOrderRealtimePayload(
+                        order
+                );
 
 
-        /*
-         * DINE_IN:
-         *
-         * Waiter và Cashier đều có thể cần biết
-         * bàn vừa xuất hiện active order.
-         */
+        String publicTopic =
+                getPublicTableTopic(
+                        order
+                );
+
+
+        // ==================================================
+        // DINE IN
+        // ==================================================
+
         if (
                 order.getOrderType()
                         == EOrderType.DINE_IN
         ) {
 
-            realtimePublisher.publish(
-                    RealtimeEventType.ORDER_CREATED,
-                    payload,
 
-                    RealtimeTopics.WAITER,
-                    RealtimeTopics.CASHIER,
-                    RealtimeTopics.ADMIN
-            );
+            if (publicTopic != null) {
+
+                realtimePublisher.publish(
+
+                        RealtimeEventType.ORDER_CREATED,
+
+                        payload,
+
+                        RealtimeTopics.WAITER,
+                        RealtimeTopics.CASHIER,
+                        RealtimeTopics.ADMIN,
+
+                        publicTopic
+                );
+
+            } else {
+
+                realtimePublisher.publish(
+
+                        RealtimeEventType.ORDER_CREATED,
+
+                        payload,
+
+                        RealtimeTopics.WAITER,
+                        RealtimeTopics.CASHIER,
+                        RealtimeTopics.ADMIN
+                );
+            }
+
 
             return;
         }
 
 
-        /*
-         * TAKE_AWAY / DELIVERY:
-         *
-         * chủ yếu thuộc màn hình Cashier.
-         */
+        // ==================================================
+        // TAKE AWAY / DELIVERY
+        // ==================================================
+
         realtimePublisher.publish(
+
                 RealtimeEventType.ORDER_CREATED,
+
                 payload,
 
                 RealtimeTopics.CASHIER,
@@ -1631,18 +1660,39 @@ public class OrderServiceImpl
     }
 
 
-    // ==================================================
-    // ORDER ITEMS ADDED
-    // ==================================================
-
     private void publishOrderItemsAdded(
             Order order
     ) {
 
+        String publicTopic =
+                getPublicTableTopic(
+                        order
+                );
+
+
+        if (publicTopic != null) {
+            realtimePublisher.publish(
+                    RealtimeEventType.ORDER_ITEMS_ADDED,
+                    toOrderRealtimePayload(
+                            order
+                    ),
+
+                    RealtimeTopics.WAITER,
+                    RealtimeTopics.CASHIER,
+                    RealtimeTopics.ADMIN,
+
+                    publicTopic
+            );
+
+
+            return;
+        }
         realtimePublisher.publish(
                 RealtimeEventType.ORDER_ITEMS_ADDED,
 
-                toOrderRealtimePayload(order),
+                toOrderRealtimePayload(
+                        order
+                ),
 
                 RealtimeTopics.WAITER,
                 RealtimeTopics.CASHIER,
@@ -1830,20 +1880,66 @@ public class OrderServiceImpl
             OrderItem item
     ) {
 
+
         Long ticketId =
                 item.getKitchenTicket() != null
-                        ? item.getKitchenTicket().getId()
+
+                        ? item.getKitchenTicket()
+                        .getId()
+
                         : null;
 
+
+        Order order =
+                item.getOrder();
+
+
+        String publicTopic =
+                getPublicTableTopic(
+                        order
+                );
+
+
+        OrderItemRealtimePayload payload =
+                new OrderItemRealtimePayload(
+
+                        item.getId(),
+
+                        order.getId(),
+
+                        ticketId,
+
+                        item.getStatus()
+                                .name()
+                );
+
+
+        if (publicTopic != null) {
+
+            realtimePublisher.publish(
+
+                    RealtimeEventType.ORDER_ITEM_STATUS_CHANGED,
+
+                    payload,
+
+                    RealtimeTopics.KITCHEN,
+                    RealtimeTopics.WAITER,
+                    RealtimeTopics.CASHIER,
+                    RealtimeTopics.ADMIN,
+
+                    publicTopic
+            );
+
+
+            return;
+        }
+
+
         realtimePublisher.publish(
+
                 RealtimeEventType.ORDER_ITEM_STATUS_CHANGED,
 
-                new OrderItemRealtimePayload(
-                        item.getId(),
-                        item.getOrder().getId(),
-                        ticketId,
-                        item.getStatus().name()
-                ),
+                payload,
 
                 RealtimeTopics.KITCHEN,
                 RealtimeTopics.WAITER,
@@ -1860,7 +1956,37 @@ public class OrderServiceImpl
             Order order
     ) {
 
+
+        String publicTopic =
+                getPublicTableTopic(
+                        order
+                );
+
+
+        if (publicTopic != null) {
+
+            realtimePublisher.publish(
+
+                    RealtimeEventType.ORDER_STATUS_CHANGED,
+
+                    toOrderRealtimePayload(
+                            order
+                    ),
+
+                    RealtimeTopics.WAITER,
+                    RealtimeTopics.CASHIER,
+                    RealtimeTopics.ADMIN,
+
+                    publicTopic
+            );
+
+
+            return;
+        }
+
+
         realtimePublisher.publish(
+
                 RealtimeEventType.ORDER_STATUS_CHANGED,
 
                 toOrderRealtimePayload(
@@ -1896,6 +2022,39 @@ public class OrderServiceImpl
                 RealtimeTopics.CASHIER,
                 RealtimeTopics.ADMIN
         );
+    }
+
+    // ==================================================
+// PUBLIC TABLE TOPIC
+// ==================================================
+
+    private String getPublicTableTopic(
+            Order order
+    ) {
+
+
+        if (
+                order == null
+                        ||
+                        order.getTable() == null
+                        ||
+                        order.getTable()
+                                .getQrToken() == null
+                        ||
+                        order.getTable()
+                                .getQrToken()
+                                .isBlank()
+        ) {
+
+            return null;
+        }
+
+
+        return RealtimeTopics
+                .publicTable(
+                        order.getTable()
+                                .getQrToken()
+                );
     }
 
     // ==================================================

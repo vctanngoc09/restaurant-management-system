@@ -1,5 +1,6 @@
 package vn.edu.ut.resto.security.websocket;
 
+
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 
@@ -16,10 +17,25 @@ import org.springframework.stereotype.Component;
 
 import vn.edu.ut.resto.realtime.RealtimeTopics;
 
+import vn.edu.ut.resto.repository.RestaurantTableRepository;
+
 
 @Component
 public class WebSocketAuthorizationInterceptor
         implements ChannelInterceptor {
+
+
+    private final RestaurantTableRepository
+            tableRepository;
+
+
+    public WebSocketAuthorizationInterceptor(
+            RestaurantTableRepository tableRepository
+    ) {
+
+        this.tableRepository =
+                tableRepository;
+    }
 
 
     // ==================================================
@@ -31,6 +47,7 @@ public class WebSocketAuthorizationInterceptor
             Message<?> message,
             MessageChannel channel
     ) {
+
 
         StompHeaderAccessor accessor =
                 MessageHeaderAccessor
@@ -58,14 +75,13 @@ public class WebSocketAuthorizationInterceptor
 
         // ==================================================
         // SUBSCRIBE
-        //
-        // Kiểm tra role trước khi cho client
-        // subscribe vào topic.
         // ==================================================
 
         if (
                 StompCommand.SUBSCRIBE
-                        .equals(command)
+                        .equals(
+                                command
+                        )
         ) {
 
             authorizeSubscription(
@@ -77,16 +93,15 @@ public class WebSocketAuthorizationInterceptor
         // ==================================================
         // SEND
         //
-        // Project này:
-        //
-        // business command đi REST.
-        //
-        // Không cho client gửi command qua STOMP.
+        // Business command vẫn phải đi REST.
+        // Guest cũng không được SEND qua STOMP.
         // ==================================================
 
         if (
                 StompCommand.SEND
-                        .equals(command)
+                        .equals(
+                                command
+                        )
         ) {
 
             throw new AccessDeniedException(
@@ -100,17 +115,12 @@ public class WebSocketAuthorizationInterceptor
 
 
     // ==================================================
-    // AUTHORIZE SUBSCRIPTION
+    // SUBSCRIBE
     // ==================================================
 
     private void authorizeSubscription(
             StompHeaderAccessor accessor
     ) {
-
-        Authentication authentication =
-                getAuthentication(
-                        accessor
-                );
 
 
         String destination =
@@ -130,9 +140,80 @@ public class WebSocketAuthorizationInterceptor
 
 
         // ==================================================
-        // ADMIN
+        // PUBLIC MENU
         //
-        // Admin có quyền xem tất cả realtime topics.
+        // Menu bản thân cũng là dữ liệu public.
+        // ==================================================
+
+        if (
+                RealtimeTopics.PUBLIC_MENU
+                        .equals(
+                                destination
+                        )
+        ) {
+
+            return;
+        }
+
+
+        // ==================================================
+        // PUBLIC TABLE
+        //
+        // /topic/public/tables/{qrToken}
+        //
+        // Guest chỉ subscribe được topic
+        // có qrToken tồn tại thật.
+        // ==================================================
+
+        if (
+                RealtimeTopics
+                        .isPublicTableTopic(
+                                destination
+                        )
+        ) {
+
+
+            String qrToken =
+                    RealtimeTopics
+                            .extractPublicTableToken(
+                                    destination
+                            );
+
+
+            if (
+                    qrToken == null
+                            ||
+                            qrToken.isBlank()
+                            ||
+                            !tableRepository
+                                    .existsByQrToken(
+                                            qrToken
+                                    )
+            ) {
+
+                throw new AccessDeniedException(
+                        "Mã QR bàn không hợp lệ."
+                );
+            }
+
+
+            return;
+        }
+
+
+        // ==================================================
+        // TỪ ĐÂY TRỞ XUỐNG:
+        // BẮT BUỘC EMPLOYEE AUTHENTICATION
+        // ==================================================
+
+        Authentication authentication =
+                getAuthentication(
+                        accessor
+                );
+
+
+        // ==================================================
+        // ADMIN
         // ==================================================
 
         if (
@@ -142,7 +223,7 @@ public class WebSocketAuthorizationInterceptor
                 )
         ) {
 
-            validateKnownTopic(
+            validateEmployeeTopic(
                     destination
             );
 
@@ -156,7 +237,9 @@ public class WebSocketAuthorizationInterceptor
 
         if (
                 RealtimeTopics.KITCHEN
-                        .equals(destination)
+                        .equals(
+                                destination
+                        )
         ) {
 
             requireAuthority(
@@ -175,7 +258,9 @@ public class WebSocketAuthorizationInterceptor
 
         if (
                 RealtimeTopics.WAITER
-                        .equals(destination)
+                        .equals(
+                                destination
+                        )
         ) {
 
             requireAuthority(
@@ -194,7 +279,9 @@ public class WebSocketAuthorizationInterceptor
 
         if (
                 RealtimeTopics.CASHIER
-                        .equals(destination)
+                        .equals(
+                                destination
+                        )
         ) {
 
             requireAuthority(
@@ -209,15 +296,15 @@ public class WebSocketAuthorizationInterceptor
 
         // ==================================================
         // TABLES
-        //
-        // Waiter + Cashier cần theo dõi
-        // trạng thái bàn realtime.
         // ==================================================
 
         if (
                 RealtimeTopics.TABLES
-                        .equals(destination)
+                        .equals(
+                                destination
+                        )
         ) {
+
 
             if (
                     hasAnyAuthority(
@@ -239,17 +326,15 @@ public class WebSocketAuthorizationInterceptor
 
         // ==================================================
         // MENU
-        //
-        // Waiter + Cashier cần cập nhật
-        // AVAILABLE / OUT_OF_STOCK realtime.
-        //
-        // Chef nhận thay đổi qua /topic/kitchen.
         // ==================================================
 
         if (
                 RealtimeTopics.MENU
-                        .equals(destination)
+                        .equals(
+                                destination
+                        )
         ) {
+
 
             if (
                     hasAnyAuthority(
@@ -271,13 +356,13 @@ public class WebSocketAuthorizationInterceptor
 
         // ==================================================
         // ADMIN TOPIC
-        //
-        // Đến đây chắc chắn user không phải ADMIN.
         // ==================================================
 
         if (
                 RealtimeTopics.ADMIN
-                        .equals(destination)
+                        .equals(
+                                destination
+                        )
         ) {
 
             throwAccessDenied(
@@ -287,9 +372,7 @@ public class WebSocketAuthorizationInterceptor
 
 
         // ==================================================
-        // UNKNOWN TOPIC
-        //
-        // Default DENY.
+        // UNKNOWN
         // ==================================================
 
         throw new AccessDeniedException(
@@ -300,7 +383,7 @@ public class WebSocketAuthorizationInterceptor
 
 
     // ==================================================
-    // AUTHENTICATION
+    // AUTH
     // ==================================================
 
     private Authentication getAuthentication(
@@ -333,7 +416,7 @@ public class WebSocketAuthorizationInterceptor
 
 
     // ==================================================
-    // REQUIRE ROLE
+    // REQUIRE
     // ==================================================
 
     private void requireAuthority(
@@ -357,7 +440,7 @@ public class WebSocketAuthorizationInterceptor
 
 
     // ==================================================
-    // HAS ROLE
+    // HAS AUTHORITY
     // ==================================================
 
     private boolean hasAuthority(
@@ -371,14 +454,15 @@ public class WebSocketAuthorizationInterceptor
                 .anyMatch(
                         grantedAuthority ->
                                 authority.equals(
-                                        grantedAuthority.getAuthority()
+                                        grantedAuthority
+                                                .getAuthority()
                                 )
                 );
     }
 
 
     // ==================================================
-    // HAS ANY ROLE
+    // HAS ANY
     // ==================================================
 
     private boolean hasAnyAuthority(
@@ -408,30 +492,45 @@ public class WebSocketAuthorizationInterceptor
 
 
     // ==================================================
-    // KNOWN TOPIC
+    // ADMIN EMPLOYEE TOPIC
     //
-    // Dùng cho ADMIN.
-    //
-    // Admin được tất cả topic hiện tại,
-    // nhưng không được subscribe destination lạ.
+    // Admin vẫn chỉ được các topic nội bộ đã biết.
+    // Public topic đã return ở phía trên.
     // ==================================================
 
-    private void validateKnownTopic(
+    private void validateEmployeeTopic(
             String destination
     ) {
 
+
         boolean known =
-                RealtimeTopics.KITCHEN.equals(destination)
+                RealtimeTopics.KITCHEN
+                        .equals(destination)
+
                         ||
-                        RealtimeTopics.WAITER.equals(destination)
+
+                        RealtimeTopics.WAITER
+                                .equals(destination)
+
                         ||
-                        RealtimeTopics.CASHIER.equals(destination)
+
+                        RealtimeTopics.CASHIER
+                                .equals(destination)
+
                         ||
-                        RealtimeTopics.TABLES.equals(destination)
+
+                        RealtimeTopics.TABLES
+                                .equals(destination)
+
                         ||
-                        RealtimeTopics.MENU.equals(destination)
+
+                        RealtimeTopics.MENU
+                                .equals(destination)
+
                         ||
-                        RealtimeTopics.ADMIN.equals(destination);
+
+                        RealtimeTopics.ADMIN
+                                .equals(destination);
 
 
         if (!known) {
@@ -443,10 +542,6 @@ public class WebSocketAuthorizationInterceptor
         }
     }
 
-
-    // ==================================================
-    // ACCESS DENIED
-    // ==================================================
 
     private void throwAccessDenied(
             String destination

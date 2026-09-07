@@ -1,23 +1,17 @@
-import {
-  Armchair,
-  Utensils,
-} from "lucide-react";
+import { Armchair, QrCode, Utensils } from "lucide-react";
 
 import {
   ActionButton,
   ActionGroup,
 } from "../../../../../components/common/ActionButton";
 
-import {
-  formatCurrency,
-} from "../../../../../utils/formatCurrency";
+import { formatCurrency } from "../../../../../utils/formatCurrency";
 
 import styles from "./TableCard.module.css";
 
-
-// =========================
+// ==================================================
 // STATUS LABEL
-// =========================
+// ==================================================
 
 const STATUS_LABELS = {
   AVAILABLE: "Bàn trống",
@@ -29,91 +23,74 @@ const STATUS_LABELS = {
   INACTIVE: "Ngừng hoạt động",
 };
 
+// ==================================================
+// COMPONENT
+// ==================================================
 
 function TableCard({
-                     table,
-                     onEdit,
-                     onDelete,
-                     onRestore,
-                   }) {
+  table,
 
-  // =========================
+  onView,
+
+  onEdit,
+
+  onDelete,
+
+  onRestore,
+}) {
+  // ==================================================
   // STATUS
-  // =========================
+  // ==================================================
 
-  const isOccupied =
-      table.status === "OCCUPIED";
+  const isOccupied = table.status === "OCCUPIED";
 
-  const isMaintenance =
-      table.status === "MAINTENANCE";
+  const isMaintenance = table.status === "MAINTENANCE";
 
-  const isInactive =
-      table.status === "INACTIVE";
+  const isInactive = table.status === "INACTIVE";
 
-  const isAvailable =
-      table.status === "AVAILABLE";
+  const isAvailable = table.status === "AVAILABLE";
 
-
-  // =========================
+  // ==================================================
   // AREA
-  // =========================
+  // ==================================================
 
-  const areaName =
-      table.areaName ||
-      "Chưa có khu vực";
+  const areaName = table.areaName || "Chưa có khu vực";
 
+  const isOutdoor = areaName.toLowerCase().includes("ngoài");
 
-  const isOutdoor =
-      areaName
-          .toLowerCase()
-          .includes("ngoài");
-
-
-  // =========================
+  // ==================================================
   // TEMP ORDER DATA
-  // Sau này lấy từ Order
-  // =========================
+  // ==================================================
 
   const tempItemCount = 3;
 
   const tempCurrentTotal = 120000;
 
-
-  // =========================
+  // ==================================================
   // CARD STYLE
-  // =========================
+  // ==================================================
 
-  const cardClass =
-      isOccupied
-          ? styles.occupied
+  const cardClass = isOccupied
+    ? styles.occupied
+    : isMaintenance
+      ? styles.maintenance
+      : isInactive
+        ? styles.inactive
+        : styles.empty;
 
-          : isMaintenance
-              ? styles.maintenance
-
-              : isInactive
-                  ? styles.inactive
-
-                  : styles.empty;
-
-
-  const dotClass =
-      isOccupied
-          ? styles.occupiedDot
-
-          : isMaintenance
-              ? styles.maintenanceDot
-
-              : isInactive
-                  ? styles.inactiveDot
-
-                  : styles.emptyDot;
-
+  const dotClass = isOccupied
+    ? styles.occupiedDot
+    : isMaintenance
+      ? styles.maintenanceDot
+      : isInactive
+        ? styles.inactiveDot
+        : styles.emptyDot;
 
   return (
     <article className={`${styles.card} ${cardClass}`}>
-      {/* =========================
+      {/* ==================================================
           TOP
-      ========================= */}
+      ================================================== */}
 
       <div className={styles.top}>
         <div className={styles.tableName}>
@@ -127,13 +104,11 @@ function TableCard({
         </span>
       </div>
 
-      {/* =========================
+      {/* ==================================================
           CONTENT
-      ========================= */}
+      ================================================== */}
 
       <div className={styles.content}>
-        {/* STATUS */}
-
         <div className={styles.statusRow}>
           <span className={`${styles.statusDot} ${dotClass}`} />
 
@@ -142,9 +117,7 @@ function TableCard({
           </span>
         </div>
 
-        {/* =========================
-            OCCUPIED
-        ========================= */}
+        {/* OCCUPIED */}
 
         {isOccupied && (
           <div className={styles.occupiedInfo}>
@@ -158,42 +131,53 @@ function TableCard({
           </div>
         )}
 
-        {/* =========================
-            AVAILABLE
-        ========================= */}
+        {/* AVAILABLE */}
 
         {isAvailable && <p className={styles.readyText}>Sẵn sàng đón khách</p>}
 
-        {/* =========================
-            MAINTENANCE
-        ========================= */}
+        {/* MAINTENANCE */}
 
         {isMaintenance && (
           <p className={styles.readyText}>Bàn đang tạm dừng để bảo trì</p>
         )}
 
-        {/* =========================
-            INACTIVE
-        ========================= */}
+        {/* INACTIVE */}
 
         {isInactive && (
           <p className={styles.readyText}>Bàn đã ngừng hoạt động</p>
         )}
       </div>
 
-      {/* =========================
+      {/* ==================================================
           FOOTER
-      ========================= */}
+      ================================================== */}
 
       <footer className={styles.footer}>
         <span className={styles.tableId}>ID: {table.id}</span>
 
         <ActionGroup>
+          {/* ==============================================
+              QR / DETAILS
+          ============================================== */}
+
+          <button
+            type="button"
+            className={styles.qrActionButton}
+            title={`Xem QR bàn ${table.tableNumber}`}
+            onClick={() => onView?.(table)}
+          >
+            <QrCode size={15} />
+          </button>
+
+          {/* EDIT */}
+
           <ActionButton
             action="edit"
             title={`Sửa bàn ${table.tableNumber}`}
             onClick={() => onEdit?.(table)}
           />
+
+          {/* DELETE / RESTORE */}
 
           {isInactive ? (
             <ActionButton

@@ -27,7 +27,9 @@ public class WebSocketAuthInterceptor
         implements ChannelInterceptor {
 
 
-    private final JwtUtils jwtUtils;
+    private final JwtUtils
+            jwtUtils;
+
 
     private final UserDetailsServiceImpl
             userDetailsService;
@@ -71,10 +73,7 @@ public class WebSocketAuthInterceptor
 
 
         // ==================================================
-        // ONLY AUTHENTICATE ON STOMP CONNECT
-        //
-        // Sau khi CONNECT thành công,
-        // Spring sẽ giữ Principal cho session.
+        // CONNECT
         // ==================================================
 
         if (
@@ -96,21 +95,21 @@ public class WebSocketAuthInterceptor
 
     // ==================================================
     // AUTHENTICATE CONNECT
+    //
+    // Có JWT:
+    // -> Employee WebSocket
+    //
+    // Không JWT:
+    // -> Guest WebSocket
+    //
+    // Guest sẽ bị AuthorizationInterceptor
+    // giới hạn chỉ được PUBLIC topic.
     // ==================================================
 
     private void authenticateConnect(
             StompHeaderAccessor accessor
     ) {
 
-        // ==================================================
-        // AUTHORIZATION HEADER
-        //
-        // Frontend sau này:
-        //
-        // connectHeaders: {
-        //   Authorization: `Bearer ${token}`
-        // }
-        // ==================================================
 
         String authorization =
                 accessor
@@ -119,25 +118,35 @@ public class WebSocketAuthInterceptor
                         );
 
 
+        // ==================================================
+        // ANONYMOUS GUEST
+        // ==================================================
+
         if (
                 !StringUtils.hasText(
                         authorization
                 )
-                        ||
-                        !authorization.startsWith(
-                                "Bearer "
-                        )
         ) {
 
-            throw new BadCredentialsException(
-                    "WebSocket chưa được xác thực."
-            );
+            return;
         }
 
 
         // ==================================================
-        // TOKEN
+        // Nếu có Authorization thì phải đúng Bearer.
         // ==================================================
+
+        if (
+                !authorization.startsWith(
+                        "Bearer "
+                )
+        ) {
+
+            throw new BadCredentialsException(
+                    "WebSocket Authorization không hợp lệ."
+            );
+        }
+
 
         String token =
                 authorization
@@ -158,7 +167,7 @@ public class WebSocketAuthInterceptor
 
 
         // ==================================================
-        // VALIDATE JWT
+        // JWT VALIDATE
         // ==================================================
 
         if (
@@ -173,10 +182,6 @@ public class WebSocketAuthInterceptor
             );
         }
 
-
-        // ==================================================
-        // USERNAME FROM JWT
-        // ==================================================
 
         String username =
                 jwtUtils
@@ -198,7 +203,7 @@ public class WebSocketAuthInterceptor
 
 
         // ==================================================
-        // USER DETAILS
+        // USER
         // ==================================================
 
         UserDetails userDetails =
@@ -207,14 +212,6 @@ public class WebSocketAuthInterceptor
                                 username
                         );
 
-
-        // ==================================================
-        // ACCOUNT STATUS
-        //
-        // UserDetailsImpl của bạn trả:
-        //
-        // true khi status == ACTIVE.
-        // ==================================================
 
         if (
                 !userDetails.isEnabled()
@@ -227,23 +224,22 @@ public class WebSocketAuthInterceptor
 
 
         // ==================================================
-        // AUTHENTICATION
-        //
-        // Giống AuthTokenFilter của REST.
+        // AUTH
         // ==================================================
 
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(
+
                         userDetails,
+
                         null,
+
                         userDetails.getAuthorities()
                 );
 
 
         // ==================================================
-        // ATTACH PRINCIPAL TO STOMP SESSION
-        //
-        // Quan trọng nhất PHASE 9.
+        // PRINCIPAL
         // ==================================================
 
         accessor.setUser(

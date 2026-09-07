@@ -763,25 +763,95 @@ public class ChefServiceImpl
             OrderItem item
     ) {
 
+
         Long ticketId =
                 item.getKitchenTicket() != null
-                        ? item.getKitchenTicket().getId()
+
+                        ? item.getKitchenTicket()
+                        .getId()
+
                         : null;
 
+
+        Order order =
+                item.getOrder();
+
+
+        String publicTopic =
+                getPublicTableTopic(
+                        order
+                );
+
+
+        OrderItemRealtimePayload payload =
+                new OrderItemRealtimePayload(
+
+                        item.getId(),
+
+                        order.getId(),
+
+                        ticketId,
+
+                        item.getStatus()
+                                .name()
+                );
+
+
+        if (publicTopic != null) {
+
+            realtimePublisher.publish(
+
+                    RealtimeEventType.ORDER_ITEM_STATUS_CHANGED,
+
+                    payload,
+
+                    RealtimeTopics.KITCHEN,
+                    RealtimeTopics.WAITER,
+                    RealtimeTopics.CASHIER,
+                    RealtimeTopics.ADMIN,
+
+                    publicTopic
+            );
+
+
+            return;
+        }
+
+
         realtimePublisher.publish(
+
                 RealtimeEventType.ORDER_ITEM_STATUS_CHANGED,
 
-                new OrderItemRealtimePayload(
-                        item.getId(),
-                        item.getOrder().getId(),
-                        ticketId,
-                        item.getStatus().name()
-                ),
+                payload,
 
                 RealtimeTopics.KITCHEN,
                 RealtimeTopics.WAITER,
                 RealtimeTopics.CASHIER,
                 RealtimeTopics.ADMIN
         );
+    }
+
+    private String getPublicTableTopic(
+            Order order
+    ) {
+        if (
+                order == null
+                        ||
+                        order.getTable() == null
+                        ||
+                        order.getTable()
+                                .getQrToken() == null
+                        ||
+                        order.getTable()
+                                .getQrToken()
+                                .isBlank()
+        ) {
+            return null;
+        }
+
+        return RealtimeTopics.publicTable(
+                        order.getTable()
+                                .getQrToken()
+                );
     }
 }

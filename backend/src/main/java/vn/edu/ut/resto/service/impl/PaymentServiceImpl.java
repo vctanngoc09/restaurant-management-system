@@ -764,21 +764,64 @@ public class PaymentServiceImpl
             Order order
     ) {
 
+
         Long tableId =
                 order.getTable() != null
-                        ? order.getTable().getId()
+
+                        ? order.getTable()
+                        .getId()
+
                         : null;
 
+
+        PaymentRealtimePayload payload =
+                new PaymentRealtimePayload(
+
+                        payment.getId(),
+
+                        order.getId(),
+
+                        tableId,
+
+                        payment.getPaymentStatus()
+                                .name(),
+
+                        order.getStatus()
+                                .name()
+                );
+
+
+        String publicTopic =
+                getPublicTableTopic(
+                        order
+                );
+
+
+        if (publicTopic != null) {
+
+            realtimePublisher.publish(
+
+                    RealtimeEventType.PAYMENT_COMPLETED,
+
+                    payload,
+
+                    RealtimeTopics.WAITER,
+                    RealtimeTopics.CASHIER,
+                    RealtimeTopics.ADMIN,
+
+                    publicTopic
+            );
+
+
+            return;
+        }
+
+
         realtimePublisher.publish(
+
                 RealtimeEventType.PAYMENT_COMPLETED,
 
-                new PaymentRealtimePayload(
-                        payment.getId(),
-                        order.getId(),
-                        tableId,
-                        payment.getPaymentStatus().name(),
-                        order.getStatus().name()
-                ),
+                payload,
 
                 RealtimeTopics.WAITER,
                 RealtimeTopics.CASHIER,
@@ -795,7 +838,37 @@ public class PaymentServiceImpl
             Order order
     ) {
 
+
+        String publicTopic =
+                getPublicTableTopic(
+                        order
+                );
+
+
+        if (publicTopic != null) {
+
+            realtimePublisher.publish(
+
+                    RealtimeEventType.ORDER_STATUS_CHANGED,
+
+                    toOrderRealtimePayload(
+                            order
+                    ),
+
+                    RealtimeTopics.WAITER,
+                    RealtimeTopics.CASHIER,
+                    RealtimeTopics.ADMIN,
+
+                    publicTopic
+            );
+
+
+            return;
+        }
+
+
         realtimePublisher.publish(
+
                 RealtimeEventType.ORDER_STATUS_CHANGED,
 
                 toOrderRealtimePayload(
@@ -828,5 +901,30 @@ public class PaymentServiceImpl
                 RealtimeTopics.TABLES,
                 RealtimeTopics.ADMIN
         );
+    }
+
+    private String getPublicTableTopic(
+            Order order
+    ) {
+        if (
+                order == null
+                        ||
+                        order.getTable() == null
+                        ||
+                        order.getTable()
+                                .getQrToken() == null
+                        ||
+                        order.getTable()
+                                .getQrToken()
+                                .isBlank()
+        ) {
+
+            return null;
+        }
+        return RealtimeTopics
+                .publicTable(
+                        order.getTable()
+                                .getQrToken()
+                );
     }
 }
