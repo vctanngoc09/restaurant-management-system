@@ -6,8 +6,10 @@ import {
   MapPin,
   RefreshCw,
   Search,
+  ShoppingBag,
   Soup,
   UtensilsCrossed,
+  X,
 } from "lucide-react";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,6 +21,8 @@ import { toast } from "react-toastify";
 import publicTableService from "../../../services/publicTableService";
 
 import usePublicTableRealtime from "../../../hooks/usePublicTableRealtime";
+
+import usePublicWaiterRequest from "../../../hooks/usePublicWaiterRequest";
 
 import styles from "./PublicTable.module.css";
 
@@ -106,6 +110,20 @@ function PublicTable() {
   const { qrToken } = useParams();
 
   // ==================================================
+  // CALL WAITER
+  // ==================================================
+
+  const {
+    pendingRequest,
+
+    requesting: requestingWaiter,
+
+    requestWaiter,
+
+    handleRealtimeEvent: handleWaiterRequestRealtime,
+  } = usePublicWaiterRequest(qrToken);
+
+  // ==================================================
   // TABLE DATA
   // ==================================================
 
@@ -128,6 +146,12 @@ function PublicTable() {
   const [menuSearch, setMenuSearch] = useState("");
 
   const [categoryFilter, setCategoryFilter] = useState("all");
+
+  // ==================================================
+  // MOBILE ORDER DRAWER
+  // ==================================================
+
+  const [mobileOrderOpen, setMobileOrderOpen] = useState(false);
 
   // ==================================================
   // REALTIME DEBOUNCE TIMERS
@@ -299,6 +323,16 @@ function PublicTable() {
     // ==============================================
 
     onTableEvent: (event) => {
+      // ==============================================
+      // SERVICE REQUEST
+      // ==============================================
+
+      handleWaiterRequestRealtime(event);
+
+      // ==============================================
+      // ORDER / TABLE
+      // ==============================================
+
       if (TABLE_REALTIME_EVENTS.has(event?.type)) {
         scheduleTableReload();
       }
@@ -341,6 +375,33 @@ function PublicTable() {
 
     loadMenu();
   }, [loadTable, loadMenu]);
+
+  // ==================================================
+  // MOBILE DRAWER - LOCK BODY + ESC TO CLOSE
+  // ==================================================
+
+  useEffect(() => {
+    if (!mobileOrderOpen) {
+      return undefined;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setMobileOrderOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [mobileOrderOpen]);
 
   // ==================================================
   // ORDER ITEMS
@@ -391,11 +452,9 @@ function PublicTable() {
 
   // ==================================================
   // CALL WAITER
-  //
-  // Backend request API chưa làm ở bước này.
   // ==================================================
 
-  const handleRequestOrder = () => {
+  const handleRequestOrder = async () => {
     if (tableData?.tableStatus === "INACTIVE") {
       toast.warning("Bàn này hiện đã ngừng hoạt động.");
 
@@ -408,35 +467,13 @@ function PublicTable() {
       return;
     }
 
-    toast.info("Chức năng gọi nhân viên đang chờ API Backend.");
+    if (pendingRequest) {
+      toast.info("Bạn đã gọi nhân viên. Vui lòng chờ nhân viên đến hỗ trợ.");
 
-    /*
-      ==================================================
-      SAU KHI CÓ API:
+      return;
+    }
 
-      try {
-
-        await publicTableService
-          .requestOrder(
-            qrToken,
-          );
-
-
-        toast.success(
-          `Đã gửi yêu cầu. Nhân viên sẽ đến bàn ${tableData.tableNumber} ngay.`,
-        );
-
-      } catch (error) {
-
-        toast.error(
-          error.response?.data?.message
-          ||
-          "Không thể gửi yêu cầu gọi món.",
-        );
-      }
-
-      ==================================================
-      */
+    await requestWaiter();
   };
 
   // ==================================================
@@ -520,18 +557,32 @@ function PublicTable() {
             </div>
           </div>
 
-          <button
-            type="button"
-            className={styles.refreshButton}
-            disabled={refreshing}
-            onClick={handleManualRefresh}
-            title="Cập nhật dữ liệu"
-          >
-            <RefreshCw
-              size={17}
-              className={refreshing ? styles.spinning : ""}
-            />
-          </button>
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.mobileCartButton}
+              onClick={() => setMobileOrderOpen(true)}
+              aria-label={`Xem ${totalQuantity} món đã gọi`}
+              title="Món đã gọi"
+            >
+              <ShoppingBag size={17} />
+
+              <span className={styles.mobileCartBadge}>{totalQuantity}</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.refreshButton}
+              disabled={refreshing}
+              onClick={handleManualRefresh}
+              title="Cập nhật dữ liệu"
+            >
+              <RefreshCw
+                size={17}
+                className={refreshing ? styles.spinning : ""}
+              />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -585,129 +636,133 @@ function PublicTable() {
         </div>
 
         {/* ==================================================
-            CURRENT ORDER
+            CURRENT ORDER - DESKTOP / TABLET
+
+            Mobile dùng nút giỏ hàng ở header + drawer bên phải.
         ================================================== */}
 
-        {hasActiveOrder ? (
-          <>
-            {/* ==============================================
+        <section className={styles.desktopOrderSection}>
+          {hasActiveOrder ? (
+            <>
+              {/* ==============================================
                 TITLE
             ============================================== */}
 
-            <div className={styles.sectionHeader}>
-              <div>
-                <h2>Món của bạn</h2>
+              <div className={styles.sectionHeader}>
+                <div>
+                  <h2>Món của bạn</h2>
 
-                <p>{totalQuantity} món trong đơn hiện tại</p>
+                  <p>{totalQuantity} món trong đơn hiện tại</p>
+                </div>
+
+                <span className={styles.liveBadge}>Đang phục vụ</span>
               </div>
 
-              <span className={styles.liveBadge}>Đang phục vụ</span>
-            </div>
-
-            {/* ==============================================
+              {/* ==============================================
                 ITEMS
             ============================================== */}
 
-            <div className={styles.itemList}>
-              {items.map((item, index) => {
-                const status = ITEM_STATUS[item.status] || {
-                  label: item.status || "Đang xử lý",
+              <div className={styles.itemList}>
+                {items.map((item, index) => {
+                  const status = ITEM_STATUS[item.status] || {
+                    label: item.status || "Đang xử lý",
 
-                  className: "pending",
-                };
+                    className: "pending",
+                  };
 
-                const lineTotal =
-                  Number(item.lineTotal) ||
-                  Number(item.price) * Number(item.quantity);
+                  const lineTotal =
+                    Number(item.lineTotal) ||
+                    Number(item.price) * Number(item.quantity);
 
-                return (
-                  <article
-                    key={item.id ?? `${item.productName}-${index}`}
-                    className={styles.itemCard}
-                  >
-                    {/* NUMBER */}
+                  return (
+                    <article
+                      key={item.id ?? `${item.productName}-${index}`}
+                      className={styles.itemCard}
+                    >
+                      {/* NUMBER */}
 
-                    <div className={styles.itemNumber}>
-                      {String(index + 1).padStart(2, "0")}
-                    </div>
+                      <div className={styles.itemNumber}>
+                        {String(index + 1).padStart(2, "0")}
+                      </div>
 
-                    {/* INFO */}
+                      {/* INFO */}
 
-                    <div className={styles.itemInfo}>
-                      <div className={styles.itemTop}>
-                        <div>
-                          <h3>{item.productName}</h3>
+                      <div className={styles.itemInfo}>
+                        <div className={styles.itemTop}>
+                          <div>
+                            <h3>{item.productName}</h3>
 
-                          <span className={styles.unitPrice}>
-                            {formatCurrency(item.price)}
+                            <span className={styles.unitPrice}>
+                              {formatCurrency(item.price)}
 
-                            {" / món"}
+                              {" / món"}
+                            </span>
+                          </div>
+
+                          <span className={styles.quantity}>
+                            ×{item.quantity}
                           </span>
                         </div>
 
-                        <span className={styles.quantity}>
-                          ×{item.quantity}
-                        </span>
-                      </div>
+                        {/* NOTE */}
 
-                      {/* NOTE */}
+                        {item.note && (
+                          <div className={styles.itemNote}>
+                            Ghi chú: {item.note}
+                          </div>
+                        )}
 
-                      {item.note && (
-                        <div className={styles.itemNote}>
-                          Ghi chú: {item.note}
+                        {/* BOTTOM */}
+
+                        <div className={styles.itemBottom}>
+                          <span
+                            className={`${styles.itemStatus} ${
+                              styles[status.className]
+                            }`}
+                          >
+                            <ItemStatusIcon status={item.status} />
+
+                            {status.label}
+                          </span>
+
+                          <strong>{formatCurrency(lineTotal)}</strong>
                         </div>
-                      )}
-
-                      {/* BOTTOM */}
-
-                      <div className={styles.itemBottom}>
-                        <span
-                          className={`${styles.itemStatus} ${
-                            styles[status.className]
-                          }`}
-                        >
-                          <ItemStatusIcon status={item.status} />
-
-                          {status.label}
-                        </span>
-
-                        <strong>{formatCurrency(lineTotal)}</strong>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                    </article>
+                  );
+                })}
+              </div>
 
-            {/* ==============================================
+              {/* ==============================================
                 TOTAL
             ============================================== */}
 
-            <section className={styles.totalCard}>
-              <div>
-                <span>Tổng tạm tính</span>
+              <section className={styles.totalCard}>
+                <div>
+                  <span>Tổng tạm tính</span>
 
-                <small>{totalQuantity} món</small>
+                  <small>{totalQuantity} món</small>
+                </div>
+
+                <strong>{formatCurrency(tableData.totalPrice)}</strong>
+              </section>
+            </>
+          ) : (
+            // ==================================================
+            // EMPTY ORDER
+            // ==================================================
+
+            <section className={styles.emptyOrder}>
+              <div className={styles.emptyOrderIcon}>
+                <UtensilsCrossed size={28} />
               </div>
 
-              <strong>{formatCurrency(tableData.totalPrice)}</strong>
+              <h2>Chưa có món trong bàn</h2>
+
+              <p>{tableData.message || "Hiện tại bàn chưa có món ăn nào."}</p>
             </section>
-          </>
-        ) : (
-          // ==================================================
-          // EMPTY ORDER
-          // ==================================================
-
-          <section className={styles.emptyOrder}>
-            <div className={styles.emptyOrderIcon}>
-              <UtensilsCrossed size={28} />
-            </div>
-
-            <h2>Chưa có món trong bàn</h2>
-
-            <p>{tableData.message || "Hiện tại bàn chưa có món ăn nào."}</p>
-          </section>
-        )}
+          )}
+        </section>
 
         {/* ==================================================
             PUBLIC MENU
@@ -849,7 +904,7 @@ function PublicTable() {
 
           {/* ==============================================
               CALL WAITER
-              
+
               Đây là nút duy nhất trên trang.
           ============================================== */}
 
@@ -857,19 +912,49 @@ function PublicTable() {
             <div className={styles.callWaiterBox}>
               <div className={styles.callWaiterContent}>
                 <div className={styles.callWaiterIcon}>
-                  <BellRing size={20} />
+                  {pendingRequest ? (
+                    <Clock3 size={20} />
+                  ) : (
+                    <BellRing size={20} />
+                  )}
                 </div>
 
                 <div>
-                  <strong>Bạn muốn gọi thêm món?</strong>
+                  <strong>
+                    {pendingRequest
+                      ? "Đã gọi nhân viên"
+                      : "Bạn muốn gọi thêm món?"}
+                  </strong>
 
-                  <p>Gọi nhân viên phục vụ để được hỗ trợ gọi món.</p>
+                  <p>
+                    {pendingRequest
+                      ? "Yêu cầu đã được gửi. Vui lòng chờ nhân viên đến bàn."
+                      : "Gọi nhân viên phục vụ để được hỗ trợ gọi món."}
+                  </p>
                 </div>
               </div>
 
-              <button type="button" onClick={handleRequestOrder}>
-                <BellRing size={17} />
-                Gọi Nhân Viên Để Gọi Món
+              <button
+                type="button"
+                disabled={requestingWaiter || Boolean(pendingRequest)}
+                onClick={handleRequestOrder}
+              >
+                {requestingWaiter ? (
+                  <>
+                    <RefreshCw size={17} className={styles.spinning} />
+                    Đang Gửi...
+                  </>
+                ) : pendingRequest ? (
+                  <>
+                    <Clock3 size={17} />
+                    Đã Gọi Nhân Viên
+                  </>
+                ) : (
+                  <>
+                    <BellRing size={17} />
+                    Gọi Nhân Viên Để Gọi Món
+                  </>
+                )}
               </button>
             </div>
           )}
@@ -885,6 +970,157 @@ function PublicTable() {
             : "Đang kết nối hệ thống cập nhật trực tiếp..."}
         </p>
       </main>
+
+      {/* ==================================================
+          MOBILE ORDER DRAWER
+
+          Mobile only:
+          - nút giỏ hàng nằm bên phải header
+          - bấm vào mới xem danh sách món đã gọi
+      ================================================== */}
+
+      {mobileOrderOpen && (
+        <div
+          className={styles.mobileOrderOverlay}
+          role="presentation"
+          onClick={() => setMobileOrderOpen(false)}
+        >
+          <aside
+            className={styles.mobileOrderDrawer}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Danh sách món đã gọi"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className={styles.mobileOrderDrawerHeader}>
+              <div>
+                <span>ĐƠN TẠI BÀN</span>
+                <h2>Bàn {tableData.tableNumber}</h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileOrderOpen(false)}
+                aria-label="Đóng danh sách món"
+              >
+                <X size={19} />
+              </button>
+            </header>
+
+            <div className={styles.mobileOrderSummary}>
+              <div>
+                <span>Món đã gọi</span>
+                <strong>{totalQuantity} món</strong>
+              </div>
+
+              <div>
+                <span>Tạm tính</span>
+                <strong>{formatCurrency(tableData.totalPrice)}</strong>
+              </div>
+            </div>
+
+            <div className={styles.mobileOrderDrawerBody}>
+              {hasActiveOrder && items.length > 0 ? (
+                <div className={styles.mobileOrderList}>
+                  {items.map((item, index) => {
+                    const status = ITEM_STATUS[item.status] || {
+                      label: item.status || "Đang xử lý",
+                      className: "pending",
+                    };
+
+                    const lineTotal =
+                      Number(item.lineTotal) ||
+                      Number(item.price) * Number(item.quantity);
+
+                    return (
+                      <article
+                        key={item.id ?? `${item.productName}-${index}`}
+                        className={styles.mobileOrderItem}
+                      >
+                        <div className={styles.mobileOrderItemTop}>
+                          <div>
+                            <span className={styles.mobileOrderIndex}>
+                              {String(index + 1).padStart(2, "0")}
+                            </span>
+
+                            <div>
+                              <h3>{item.productName}</h3>
+                              <small>{formatCurrency(item.price)} / món</small>
+                            </div>
+                          </div>
+
+                          <span className={styles.mobileOrderQuantity}>
+                            ×{item.quantity}
+                          </span>
+                        </div>
+
+                        {item.note && (
+                          <p className={styles.mobileOrderNote}>
+                            Ghi chú: {item.note}
+                          </p>
+                        )}
+
+                        <div className={styles.mobileOrderItemBottom}>
+                          <span
+                            className={`${styles.itemStatus} ${
+                              styles[status.className]
+                            }`}
+                          >
+                            <ItemStatusIcon status={item.status} />
+                            {status.label}
+                          </span>
+
+                          <strong>{formatCurrency(lineTotal)}</strong>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={styles.mobileOrderEmpty}>
+                  <ShoppingBag size={28} />
+                  <strong>Chưa có món đã gọi</strong>
+                  <span>Khi nhân viên tạo đơn, món sẽ xuất hiện tại đây.</span>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* ==================================================
+          MOBILE FIXED CALL BAR
+
+          Không trượt theo menu.
+          Desktop vẫn dùng callWaiterBox cũ.
+      ================================================== */}
+
+      {canRequestWaiter && (
+        <div className={styles.mobileCallBar}>
+          <button
+            type="button"
+            disabled={requestingWaiter || Boolean(pendingRequest)}
+            onClick={handleRequestOrder}
+          >
+            {requestingWaiter ? (
+              <>
+                <RefreshCw size={17} className={styles.spinning} />
+                Đang gửi yêu cầu...
+              </>
+            ) : pendingRequest ? (
+              <>
+                <Clock3 size={17} />
+                Đã gọi nhân viên · Vui lòng chờ
+              </>
+            ) : (
+              <>
+                <BellRing size={17} />
+                Gọi Nhân Viên Để Gọi Món
+              </>
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

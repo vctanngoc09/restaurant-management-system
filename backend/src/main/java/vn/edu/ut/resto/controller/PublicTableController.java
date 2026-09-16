@@ -10,10 +10,13 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.ut.resto.dto.response.ApiResponse;
 import vn.edu.ut.resto.dto.response.ProductResponse;
 import vn.edu.ut.resto.dto.response.PublicTableOrderResponse;
+import vn.edu.ut.resto.dto.response.ServiceRequestResponse;
 
 import vn.edu.ut.resto.mapper.ProductMapper;
+
 import vn.edu.ut.resto.service.ProductService;
 import vn.edu.ut.resto.service.PublicTableService;
+import vn.edu.ut.resto.service.ServiceRequestService;
 
 import java.util.List;
 
@@ -23,17 +26,32 @@ public class PublicTableController {
 
 
     @Autowired
-    private PublicTableService publicTableService;
+    private PublicTableService
+            publicTableService;
 
 
     @Autowired
-    private ProductService productService;
+    private ProductService
+            productService;
 
 
     @Autowired
-    private ProductMapper productMapper;
+    private ProductMapper
+            productMapper;
 
-    @GetMapping("/{qrToken}")
+
+    @Autowired
+    private ServiceRequestService
+            serviceRequestService;
+
+
+    // ==================================================
+    // TABLE + CURRENT ORDER
+    // ==================================================
+
+    @GetMapping(
+            "/{qrToken}"
+    )
     public ResponseEntity<
             ApiResponse<PublicTableOrderResponse>
             >
@@ -41,7 +59,6 @@ public class PublicTableController {
             @PathVariable
             String qrToken
     ) {
-
         PublicTableOrderResponse response =
                 publicTableService
                         .getTableOrderByQrToken(
@@ -61,26 +78,22 @@ public class PublicTableController {
 
     // ==================================================
     // PUBLIC MENU
-    //
-    // GET
-    // /api/public/tables/{qrToken}/menu
-    //
-    // QR phải hợp lệ.
-    //
-    // READ ONLY:
-    // Guest chỉ xem món.
-    // Không có API thêm món.
     // ==================================================
 
-    @GetMapping("/{qrToken}/menu")
-    public ResponseEntity<ApiResponse<List<ProductResponse>>>
-    getPublicMenu(@PathVariable String qrToken) {
-        // ==================================================
-        // VALIDATE QR
-        //
-        // Invalid token sẽ throw 404.
-        // ==================================================
+    @GetMapping(
+            "/{qrToken}/menu"
+    )
+    public ResponseEntity<
+            ApiResponse<List<ProductResponse>>
+            >
+    getPublicMenu(
 
+            @PathVariable
+            String qrToken
+    ) {
+
+
+        // Validate QR
         publicTableService
                 .getTableOrderByQrToken(
                         qrToken
@@ -106,6 +119,52 @@ public class PublicTableController {
                         "Lấy thực đơn thành công!",
 
                         products
+                )
+        );
+    }
+
+    @GetMapping("/{qrToken}/service-requests/pending")
+    public ResponseEntity<ApiResponse<ServiceRequestResponse>> getPendingServiceRequest(
+            @PathVariable
+            String qrToken
+    ) {
+
+
+        ServiceRequestResponse response =
+                serviceRequestService
+                        .getPendingOrderAssistance(
+                                qrToken
+                        );
+
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        200,
+                        "Lấy trạng thái yêu cầu phục vụ thành công!",
+                        response
+                )
+        );
+    }
+
+    @PostMapping("/{qrToken}/service-requests")
+    public ResponseEntity<ApiResponse<ServiceRequestResponse>> requestOrderAssistance(
+            @PathVariable
+            String qrToken
+    ) {
+
+
+        ServiceRequestResponse response =
+                serviceRequestService
+                        .requestOrderAssistance(
+                                qrToken
+                        );
+
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        200,
+                        "Đã gửi yêu cầu đến nhân viên phục vụ!",
+                        response
                 )
         );
     }

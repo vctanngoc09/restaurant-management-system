@@ -1,9 +1,11 @@
 package vn.edu.ut.resto.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import org.springframework.data.repository.query.Param;
@@ -32,6 +34,31 @@ public interface RestaurantTableRepository
     boolean existsByQrToken(String qrToken);
 
     Optional<RestaurantTable> findByQrToken(String qrToken);
+
+    // ==================================================
+    // FIND BY QR + LOCK
+    //
+    // Dùng khi khách tạo service request.
+    //
+    // Mục đích:
+    // 2 request cùng lúc của cùng một bàn
+    // không tạo thành 2 row PENDING.
+    // ==================================================
+
+    @Lock(
+            LockModeType.PESSIMISTIC_WRITE
+    )
+    @Query("""
+        SELECT t
+        FROM RestaurantTable t
+        LEFT JOIN FETCH t.area
+        WHERE t.qrToken = :qrToken
+        """)
+    Optional<RestaurantTable>
+    findByQrTokenForUpdate(
+            @Param("qrToken")
+            String qrToken
+    );
 
     // =========================
     // PAGINATION - STEP 1

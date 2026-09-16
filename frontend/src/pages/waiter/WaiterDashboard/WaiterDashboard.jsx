@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import { useLocation, useNavigate } from "react-router-dom";
 
 import useAuth from "../../../hooks/useAuth";
 
@@ -17,6 +19,14 @@ import WaiterOrderDetailModal from "../../../features/waiter/components/WaiterOr
 import styles from "./WaiterDashboard.module.css";
 
 function WaiterDashboard() {
+  // ==================================================
+  // ROUTER
+  // ==================================================
+
+  const location = useLocation();
+
+  const navigate = useNavigate();
+
   // ==================================================
   // AUTH
   // ==================================================
@@ -56,6 +66,45 @@ function WaiterDashboard() {
   // ==================================================
 
   const [servingItemId, setServingItemId] = useState(null);
+
+  // ==================================================
+  // OPEN TABLE FROM HEADER NOTIFICATION
+  //
+  // Header:
+  // navigate("/waiter", {
+  //   state: { openWaiterTableId: ... }
+  // })
+  //
+  // Chờ tables load xong rồi mới mở đúng bàn.
+  // ==================================================
+
+  const requestedTableId = location.state?.openWaiterTableId;
+
+  useEffect(() => {
+    if (!requestedTableId) {
+      return;
+    }
+
+    const targetTable = waiter.tables.find(
+      (table) => String(table.id) === String(requestedTableId),
+    );
+
+    if (!targetTable) {
+      // Tables chưa load xong.
+      return;
+    }
+
+    setSelectedTableId(targetTable.id);
+
+    setViewMode("order");
+
+    // Clear router state để refresh / back
+    // không tự mở lại bàn.
+    navigate(location.pathname, {
+      replace: true,
+      state: null,
+    });
+  }, [requestedTableId, waiter.tables, navigate, location.pathname]);
 
   // ==================================================
   // USER
@@ -112,8 +161,6 @@ function WaiterDashboard() {
   const readyItemCount = activeOrders.reduce((total, order) => {
     return total + order.items.filter((item) => item.status === "ready").length;
   }, 0);
-
-  
 
   // ==================================================
   // SELECT TABLE
@@ -185,10 +232,6 @@ function WaiterDashboard() {
 
   // ==================================================
   // ADD ITEMS FROM DETAIL
-  //
-  // Modal Chi tiết
-  // -> Gọi món
-  // -> mở lại màn Ordering của đúng bàn
   // ==================================================
 
   const handleAddItemsFromDetail = (order) => {
@@ -209,6 +252,13 @@ function WaiterDashboard() {
 
   return (
     <div className={styles.waiterPage}>
+      {/* ==================================================
+          TABS
+
+          Service request không còn render ở đây.
+          Notification đã chuyển lên Bell trong Header.
+      ================================================== */}
+
       {viewMode !== "order" && (
         <DashboardTabs
           activeTab={viewMode}
@@ -228,6 +278,7 @@ function WaiterDashboard() {
               label: "Đơn Hàng",
 
               count: activeOrders.length,
+
               notification: readyItemCount > 0,
             },
           ]}
