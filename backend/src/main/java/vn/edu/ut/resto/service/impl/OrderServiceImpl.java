@@ -6,8 +6,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +17,6 @@ import vn.edu.ut.resto.dto.request.ShippingDetailRequest;
 
 import vn.edu.ut.resto.exception.InvalidOperationException;
 import vn.edu.ut.resto.exception.ResourceNotFoundException;
-import vn.edu.ut.resto.exception.UnauthorizedException;
 
 import vn.edu.ut.resto.mapper.OrderMapper;
 
@@ -43,7 +40,6 @@ import vn.edu.ut.resto.repository.OrderItemRepository;
 import vn.edu.ut.resto.repository.OrderRepository;
 import vn.edu.ut.resto.repository.ProductRepository;
 import vn.edu.ut.resto.repository.RestaurantTableRepository;
-import vn.edu.ut.resto.repository.UserRepository;
 
 import vn.edu.ut.resto.realtime.RealtimeEventType;
 import vn.edu.ut.resto.realtime.RealtimePublisher;
@@ -54,6 +50,7 @@ import vn.edu.ut.resto.realtime.payload.OrderRealtimePayload;
 import vn.edu.ut.resto.realtime.payload.TableRealtimePayload;
 import vn.edu.ut.resto.realtime.payload.OrderItemRealtimePayload;
 
+import vn.edu.ut.resto.service.CurrentUserService;
 import vn.edu.ut.resto.service.OrderService;
 
 import java.time.LocalDateTime;
@@ -118,7 +115,7 @@ public class OrderServiceImpl
 
 
     @Autowired
-    private UserRepository userRepository;
+    private CurrentUserService currentUserService;
 
 
     @Autowired
@@ -143,8 +140,8 @@ public class OrderServiceImpl
         );
 
 
-        User currentUser =
-                getCurrentUser();
+        User currentUser = currentUserService.findCurrentUser()
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản đang đăng nhập."));
 
 
         RestaurantTable table =
@@ -1416,50 +1413,6 @@ public class OrderServiceImpl
                         new ResourceNotFoundException(
                                 "Không tìm thấy đơn hàng có ID: "
                                         + orderId
-                        )
-                );
-    }
-
-
-    // ==================================================
-    // CURRENT USER
-    // ==================================================
-
-    private User getCurrentUser() {
-
-        Authentication authentication =
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication();
-
-
-        if (
-                authentication == null
-                        ||
-                        !authentication.isAuthenticated()
-                        ||
-                        "anonymousUser".equals(
-                                authentication.getPrincipal()
-                        )
-        ) {
-
-            throw new UnauthorizedException(
-                    "Người dùng chưa đăng nhập."
-            );
-        }
-
-
-        String username =
-                authentication.getName();
-
-
-        return userRepository
-                .findByUsername(
-                        username
-                )
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Không tìm thấy tài khoản đang đăng nhập."
                         )
                 );
     }

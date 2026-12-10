@@ -1,8 +1,6 @@
 package vn.edu.ut.resto.service.impl;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.ut.resto.dto.request.VietQrPaymentRequest;
@@ -10,7 +8,6 @@ import vn.edu.ut.resto.dto.response.VietQrPaymentResponse;
 import vn.edu.ut.resto.dto.response.VietQrPaymentStatusResponse;
 import vn.edu.ut.resto.exception.InvalidOperationException;
 import vn.edu.ut.resto.exception.ResourceNotFoundException;
-import vn.edu.ut.resto.exception.UnauthorizedException;
 import vn.edu.ut.resto.model.Order;
 import vn.edu.ut.resto.model.Payment;
 import vn.edu.ut.resto.model.Promotion;
@@ -26,6 +23,7 @@ import vn.edu.ut.resto.repository.PaymentRepository;
 import vn.edu.ut.resto.repository.PromotionRepository;
 import vn.edu.ut.resto.repository.RestaurantSettingRepository;
 import vn.edu.ut.resto.repository.RestaurantTableRepository;
+import vn.edu.ut.resto.service.CurrentUserService;
 import vn.edu.ut.resto.service.OrderService;
 import vn.edu.ut.resto.service.PromotionService;
 import vn.payos.PayOS;
@@ -62,6 +60,7 @@ public class PayOSPaymentService {
     private final RestaurantTableRepository tableRepository;
     private final PromotionService promotionService;
     private final OrderService orderService;
+    private final CurrentUserService currentUserService;
     private final RealtimePublisher realtimePublisher;
 
     @Value("${payos.return-url:http://localhost:5173/cashier}")
@@ -82,6 +81,7 @@ public class PayOSPaymentService {
             RestaurantTableRepository tableRepository,
             PromotionService promotionService,
             OrderService orderService,
+            CurrentUserService currentUserService,
             RealtimePublisher realtimePublisher
     ) {
 
@@ -93,6 +93,7 @@ public class PayOSPaymentService {
         this.tableRepository = tableRepository;
         this.promotionService = promotionService;
         this.orderService = orderService;
+        this.currentUserService = currentUserService;
         this.realtimePublisher = realtimePublisher;
     }
 
@@ -139,7 +140,7 @@ public class PayOSPaymentService {
         payment.setAmount(pricing.amount);
         payment.setPaymentMethod(EPaymentMethod.VIETQR);
         payment.setPaymentStatus(EPaymentStatus.PENDING);
-        payment.setCashierName(getCurrentCashierName());
+        payment.setCashierName(currentUserService.getCurrentUsername());
 
         payment = paymentRepository.saveAndFlush(payment);
         payment.setPayosOrderCode(payment.getId());
@@ -778,15 +779,6 @@ public class PayOSPaymentService {
 
     private String normalizeCode(String value) {
         return value == null || value.isBlank() ? null : value.trim().toUpperCase();
-    }
-
-    private String getCurrentCashierName() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || "anonymousUser".equals(authentication.getPrincipal())) {
-            throw new UnauthorizedException("Không xác định được thu ngân đang đăng nhập.");
-        }
-        return authentication.getName();
     }
 
     // ==================================================

@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "expenses")
+@Table(name = "expenses", indexes = @Index(name = "idx_expenses_category_id", columnList = "category_id"))
 public class Expense {
 
     @Id
@@ -16,8 +16,9 @@ public class Expense {
     @Column(nullable = false)
     private LocalDate expenseDate;
 
-    @Column(nullable = false, length = 100)
-    private String category;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
+    private ExpenseCategory category;
 
     @Column(nullable = false)
     private Double amount;
@@ -29,6 +30,10 @@ public class Expense {
     @JoinColumn(name = "spender_id")
     private User spender;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "created_by", nullable = false, updatable = false)
+    private User createdBy;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -38,10 +43,11 @@ public class Expense {
 
     public Expense(
             LocalDate expenseDate,
-            String category,
+            ExpenseCategory category,
             Double amount,
             String note,
-            User spender
+            User spender,
+            User createdBy
     ) {
 
         this.expenseDate = expenseDate;
@@ -49,6 +55,7 @@ public class Expense {
         this.amount = amount;
         this.note = note;
         this.spender = spender;
+        this.createdBy = createdBy;
     }
 
     @PrePersist
@@ -80,12 +87,12 @@ public class Expense {
     }
 
 
-    public String getCategory() {
+    public ExpenseCategory getCategory() {
         return category;
     }
 
 
-    public void setCategory(String category) {
+    public void setCategory(ExpenseCategory category) {
         this.category = category;
     }
 
@@ -119,6 +126,10 @@ public class Expense {
         this.spender = spender;
     }
 
+
+    public User getCreatedBy() {
+        return createdBy;
+    }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

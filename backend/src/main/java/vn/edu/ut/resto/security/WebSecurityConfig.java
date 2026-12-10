@@ -126,7 +126,9 @@ public class WebSecurityConfig {
                                 .permitAll()
 
                                 .requestMatchers(
-                                        "/api/admin/**"
+                                        "/api/admin/**",
+                                        "/api/expenses",
+                                        "/api/expenses/**"
                                 )
                                 .hasRole("ADMIN")
 

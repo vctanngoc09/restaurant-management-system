@@ -2,8 +2,6 @@ package vn.edu.ut.resto.service.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 import org.springframework.stereotype.Service;
 
@@ -15,7 +13,6 @@ import vn.edu.ut.resto.dto.response.PaymentReceiptResponse;
 
 import vn.edu.ut.resto.exception.InvalidOperationException;
 import vn.edu.ut.resto.exception.ResourceNotFoundException;
-import vn.edu.ut.resto.exception.UnauthorizedException;
 
 import vn.edu.ut.resto.mapper.PaymentMapper;
 
@@ -44,6 +41,7 @@ import vn.edu.ut.resto.realtime.payload.OrderRealtimePayload;
 import vn.edu.ut.resto.realtime.payload.PaymentRealtimePayload;
 import vn.edu.ut.resto.realtime.payload.TableRealtimePayload;
 
+import vn.edu.ut.resto.service.CurrentUserService;
 import vn.edu.ut.resto.service.OrderService;
 import vn.edu.ut.resto.service.PaymentService;
 import vn.edu.ut.resto.service.PromotionService;
@@ -86,6 +84,9 @@ public class PaymentServiceImpl
 
     @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private CurrentUserService currentUserService;
 
 
     @Autowired
@@ -380,8 +381,7 @@ public class PaymentServiceImpl
         // CURRENT CASHIER
         // ==================================================
 
-        String cashierName =
-                getCurrentCashierName();
+        String cashierName = currentUserService.getCurrentUsername();
 
 
         // ==================================================
@@ -590,39 +590,6 @@ public class PaymentServiceImpl
                         savedPayment,
                         setting
                 );
-    }
-
-
-    // ==================================================
-    // CURRENT CASHIER
-    // ==================================================
-
-    private String getCurrentCashierName() {
-
-        Authentication authentication =
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication();
-
-
-        if (
-                authentication == null
-                        ||
-                        !authentication.isAuthenticated()
-                        ||
-                        "anonymousUser".equals(
-                                authentication.getPrincipal()
-                        )
-        ) {
-
-            throw new UnauthorizedException(
-                    "Không xác định được thu ngân đang đăng nhập."
-            );
-        }
-
-
-        return authentication
-                .getName();
     }
 
 
