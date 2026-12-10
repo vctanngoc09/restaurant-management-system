@@ -1,3 +1,5 @@
+import { useEffect, useMemo } from "react";
+
 import { X } from "lucide-react";
 
 import styles from "./ExpenseFormModal.module.css";
@@ -6,10 +8,99 @@ function ExpenseFormModal({
   open,
   editingExpense,
   form,
+  categories = [],
+  categoriesLoading = false,
+  staffList = [],
+  staffLoading = false,
+  submitting = false,
   onChange,
   onClose,
   onSubmit,
 }) {
+  // =========================
+  // ESC CLOSE
+  // =========================
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !submitting) {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, submitting, onClose]);
+
+  // =========================
+  // SELECTABLE CATEGORIES
+  // =========================
+
+  const selectableCategories = useMemo(() => {
+    const activeCategories = categories.filter((category) => category.active);
+
+    if (!editingExpense?.categoryId) {
+      return activeCategories;
+    }
+
+    const hasCurrentCategory = activeCategories.some(
+      (category) => Number(category.id) === Number(editingExpense.categoryId),
+    );
+
+    if (hasCurrentCategory) {
+      return activeCategories;
+    }
+
+    const currentCategory = categories.find(
+      (category) => Number(category.id) === Number(editingExpense.categoryId),
+    ) || {
+      id: editingExpense.categoryId,
+      name: editingExpense.categoryName || `Danh mục #${editingExpense.categoryId}`,
+      active: false,
+    };
+
+    return [currentCategory, ...activeCategories];
+  }, [categories, editingExpense]);
+
+  // =========================
+  // SELECTABLE STAFF
+  // =========================
+
+  const selectableStaff = useMemo(() => {
+    const activeStaff = staffList.filter(
+      (staff) => !staff.status || staff.status === "ACTIVE",
+    );
+
+    if (!editingExpense?.spenderId) {
+      return activeStaff;
+    }
+
+    const hasCurrentSpender = activeStaff.some(
+      (staff) => Number(staff.id) === Number(editingExpense.spenderId),
+    );
+
+    if (hasCurrentSpender) {
+      return activeStaff;
+    }
+
+    const currentSpender = staffList.find(
+      (staff) => Number(staff.id) === Number(editingExpense.spenderId),
+    ) || {
+      id: editingExpense.spenderId,
+      fullName: editingExpense.spenderName || `Nhân viên #${editingExpense.spenderId}`,
+      status: "INACTIVE",
+    };
+
+    return [currentSpender, ...activeStaff];
+  }, [staffList, editingExpense]);
+
   if (!open) {
     return null;
   }
@@ -21,9 +112,18 @@ function ExpenseFormModal({
     });
   };
 
+  const handleBackdropMouseDown = () => {
+    if (!submitting) {
+      onClose();
+    }
+  };
+
   return (
-    <div className={styles.backdrop}>
-      <div className={styles.modal}>
+    <div className={styles.backdrop} onMouseDown={handleBackdropMouseDown}>
+      <div
+        className={styles.modal}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <header className={styles.header}>
           <h2>
             {editingExpense ? "Sửa Khoản Chi Phí" : "+ Thêm Khoản Chi Phí Mới"}
@@ -33,66 +133,93 @@ function ExpenseFormModal({
             type="button"
             onClick={onClose}
             className={styles.closeButton}
+            disabled={submitting}
+            aria-label="Đóng"
           >
             <X size={20} />
           </button>
         </header>
 
         <form className={styles.form} onSubmit={onSubmit}>
+          {/* DATE */}
+
           <div className={styles.field}>
             <label>Ngày Chi</label>
 
             <input
-              type="text"
-              placeholder="07/08/2026"
-              value={form.date}
-              onChange={(event) => updateField("date", event.target.value)}
+              type="date"
+              value={form.expenseDate}
+              onChange={(event) =>
+                updateField("expenseDate", event.target.value)
+              }
+              disabled={submitting}
               required
             />
           </div>
+
+          {/* CATEGORY */}
 
           <div className={styles.field}>
             <label>Hạng Mục Chi Phí</label>
 
             <select
-              value={form.category}
-              onChange={(event) => updateField("category", event.target.value)}
+              value={form.categoryId}
+              onChange={(event) =>
+                updateField("categoryId", event.target.value)
+              }
+              disabled={submitting || categoriesLoading}
+              required
             >
-              <option value="Nhập nguyên liệu thịt">
-                Nhập nguyên liệu thịt & tôm
+              <option value="">
+                {categoriesLoading
+                  ? "Đang tải danh mục chi phí..."
+                  : "-- Chọn hạng mục chi phí --"}
               </option>
 
-              <option value="Rau tươi & gia vị">
-                Rau tươi & gia vị, bánh hủ tiếu
-              </option>
-
-              <option value="Thanh toán tiền điện">
-                Thanh toán tiền điện / nước EVN
-              </option>
-
-              <option value="Trả lương NV">
-                Trả lương / tạm ứng nhân viên
-              </option>
-
-              <option value="Sửa chữa thiết bị">
-                Sửa chữa máy POS / thiết bị bếp
-              </option>
-
-              <option value="Chi phí khác">Chi phí vận hành khác</option>
+              {selectableCategories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.active
+                    ? category.name
+                    : `${category.name} (Ngừng sử dụng)`}
+                </option>
+              ))}
             </select>
+
+            {!categoriesLoading && selectableCategories.length === 0 && (
+              <small className={styles.hintWarning}>
+                Chưa có danh mục chi phí đang hoạt động. Vui lòng tạo danh mục
+                trước.
+              </small>
+            )}
           </div>
+
+          {/* SPENDER */}
 
           <div className={styles.field}>
             <label>Người Chi (Phê Duyệt)</label>
 
-            <input
-              type="text"
-              value={form.spender}
-              onChange={(event) => updateField("spender", event.target.value)}
-              placeholder="VD: Nguyễn Văn An (Quản lý)"
-              required
-            />
+            <select
+              value={form.spenderId}
+              onChange={(event) => updateField("spenderId", event.target.value)}
+              disabled={submitting || staffLoading}
+            >
+              <option value="">
+                {staffLoading
+                  ? "Đang tải danh sách nhân viên..."
+                  : "-- Khoản chi chung (Không chọn nhân viên) --"}
+              </option>
+
+              {selectableStaff.map((staff) => (
+                <option key={staff.id} value={staff.id}>
+                  {staff.status === "INACTIVE"
+                    ? `${staff.fullName} (Ngừng hoạt động)`
+                    : staff.fullName}
+                </option>
+              ))}
+            </select>
           </div>
+
+          {/* AMOUNT */}
 
           <div className={styles.field}>
             <label>Số Tiền (VND / đ)</label>
@@ -100,14 +227,16 @@ function ExpenseFormModal({
             <input
               type="number"
               min="1"
+              step="any"
               value={form.amount}
-              onChange={(event) =>
-                updateField("amount", Number(event.target.value))
-              }
+              onChange={(event) => updateField("amount", event.target.value)}
               placeholder="VD: 1200000"
+              disabled={submitting}
               required
             />
           </div>
+
+          {/* NOTE */}
 
           <div className={styles.field}>
             <label>Ghi Chú Chi Tiết</label>
@@ -116,6 +245,8 @@ function ExpenseFormModal({
               value={form.note}
               onChange={(event) => updateField("note", event.target.value)}
               placeholder="Nhập ghi chú hoặc hóa đơn kèm theo..."
+              maxLength={500}
+              disabled={submitting}
             />
           </div>
 
@@ -124,12 +255,25 @@ function ExpenseFormModal({
               type="button"
               onClick={onClose}
               className={styles.cancelButton}
+              disabled={submitting}
             >
               Hủy Bỏ
             </button>
 
-            <button type="submit" className={styles.saveButton}>
-              {editingExpense ? "Cập Nhật" : "Lưu Khoản Chi"}
+            <button
+              type="submit"
+              className={styles.saveButton}
+              disabled={
+                submitting ||
+                categoriesLoading ||
+                selectableCategories.length === 0
+              }
+            >
+              {submitting
+                ? "Đang lưu..."
+                : editingExpense
+                  ? "Cập Nhật"
+                  : "Lưu Khoản Chi"}
             </button>
           </footer>
         </form>

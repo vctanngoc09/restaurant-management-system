@@ -118,6 +118,12 @@
   resize: vertical;
 }
 
+.hintWarning {
+  color: var(--color-danger);
+
+  font-size: 10px;
+}
+
 .footer {
   display: flex;
   justify-content: flex-end;
@@ -158,6 +164,14 @@
   background: var(--color-primary);
 }
 
-.saveButton:hover {
+.saveButton:hover:not(:disabled) {
   background: var(--color-primary-hover);
+}
+
+.cancelButton:disabled,
+.saveButton:disabled,
+.closeButton:disabled {
+  opacity: 0.55;
+
+  cursor: not-allowed;
 }

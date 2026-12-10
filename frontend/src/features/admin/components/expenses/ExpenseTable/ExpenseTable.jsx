@@ -7,7 +7,7 @@ import { formatCurrency } from "../../../../../utils/formatCurrency";
 
 import styles from "./ExpenseTable.module.css";
 
-function ExpenseTable({ expenses, onEdit, onDelete }) {
+function ExpenseTable({ expenses, deletingId = null, onEdit, onDelete }) {
   return (
     <div className={styles.wrapper}>
       <table className={styles.table}>
@@ -31,41 +31,55 @@ function ExpenseTable({ expenses, onEdit, onDelete }) {
               </td>
             </tr>
           ) : (
-            expenses.map((expense) => (
-              <tr key={expense.id}>
-                <td className={styles.id}>{expense.id}</td>
+            expenses.map((expense) => {
+              const isDeleting = deletingId === expense.id;
 
-                <td>{expense.date}</td>
+              return (
+                <tr key={expense.id}>
+                  <td className={styles.id}>{expense.code}</td>
 
-                <td className={styles.category}>{expense.category}</td>
+                  <td>{expense.displayDate}</td>
 
-                <td>{expense.spender}</td>
+                  <td className={styles.category}>{expense.categoryName}</td>
 
-                <td className={styles.amount}>
-                  -{formatCurrency(expense.amount)}
-                </td>
+                  <td>
+                    {expense.spenderName ? (
+                      expense.spenderName
+                    ) : (
+                      <span className={styles.commonSpender}>
+                        Khoản chi chung
+                      </span>
+                    )}
+                  </td>
 
-                <td className={styles.note} title={expense.note}>
-                  {expense.note || "Không có ghi chú"}
-                </td>
+                  <td className={styles.amount}>
+                    -{formatCurrency(expense.amount)}
+                  </td>
 
-                <td>
-                  <ActionGroup>
-                    <ActionButton
+                  <td className={styles.note} title={expense.note || ""}>
+                    {expense.note || "Không có ghi chú"}
+                  </td>
+
+                  <td>
+                    <ActionGroup>
+                      <ActionButton
                         action="edit"
                         title="Sửa khoản chi"
                         onClick={() => onEdit(expense)}
-                    />
+                        disabled={isDeleting}
+                      />
 
-                    <ActionButton
+                      <ActionButton
                         action="delete"
                         title="Xóa khoản chi"
                         onClick={() => onDelete(expense)}
-                    />
-                  </ActionGroup>
-                </td>
-              </tr>
-            ))
+                        disabled={isDeleting}
+                      />
+                    </ActionGroup>
+                  </td>
+                </tr>
+              );
+            })
           )}
         </tbody>
       </table>

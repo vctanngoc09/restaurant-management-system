@@ -61,6 +61,12 @@
   font-weight: var(--font-weight-bold);
 }
 
+.commonSpender {
+  color: var(--color-text-muted);
+
+  font-style: italic;
+}
+
 .amount {
   color: var(--color-danger) !important;
 
