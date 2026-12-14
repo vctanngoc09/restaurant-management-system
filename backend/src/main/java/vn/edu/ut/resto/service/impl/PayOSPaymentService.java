@@ -1,6 +1,9 @@
 package vn.edu.ut.resto.service.impl;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import vn.edu.ut.resto.scheduler.DailyReportSyncEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.ut.resto.dto.request.VietQrPaymentRequest;
@@ -62,6 +65,9 @@ public class PayOSPaymentService {
     private final OrderService orderService;
     private final CurrentUserService currentUserService;
     private final RealtimePublisher realtimePublisher;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Value("${payos.return-url:http://localhost:5173/cashier}")
     private String returnUrl;
@@ -627,6 +633,16 @@ public class PayOSPaymentService {
                 payment,
                 order
         );
+
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(
+                    new DailyReportSyncEvent(
+                            payment.getPaidAt() != null
+                                    ? payment.getPaidAt().toLocalDate()
+                                    : java.time.LocalDate.now()
+                    )
+            );
+        }
 
 
         // ==================================================

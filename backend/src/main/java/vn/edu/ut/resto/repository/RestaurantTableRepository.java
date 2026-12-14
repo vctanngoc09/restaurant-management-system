@@ -35,6 +35,8 @@ public interface RestaurantTableRepository
 
     Optional<RestaurantTable> findByQrToken(String qrToken);
 
+    long countByStatus(ETableStatus status);
+
     // ==================================================
     // FIND BY QR + LOCK
     //

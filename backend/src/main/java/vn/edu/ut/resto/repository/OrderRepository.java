@@ -35,6 +35,8 @@ public interface OrderRepository
             Collection<EOrderStatus> statuses
     );
 
+    long countByStatusIn(Collection<EOrderStatus> statuses);
+
 
     // ==================================================
     // FIND ACTIVE BY TABLE

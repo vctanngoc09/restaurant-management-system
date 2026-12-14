@@ -5,6 +5,8 @@ target/
 !**/src/test/**/target/
 .idea/
 *.iml
+.env
+postman/*.json
 
 ### STS ###
 .apt_generated

@@ -10,6 +10,8 @@ import vn.edu.ut.resto.model.Payment;
 import vn.edu.ut.resto.model.enums.EPaymentMethod;
 import vn.edu.ut.resto.model.enums.EPaymentStatus;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
@@ -33,4 +35,44 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @EntityGraph(attributePaths = {"order", "order.table", "promotion"})
     @Query("select p from Payment p where p.id = :id")
     Optional<Payment> findByIdForUpdate(@Param("id") Long id);
+
+    // ==================================================
+    // DASHBOARD & DAILY REPORT QUERIES
+    // ==================================================
+
+    @Query("""
+            SELECT p.paymentMethod,
+                   COUNT(p.id),
+                   COALESCE(SUM(p.amount), 0),
+                   COALESCE(SUM(p.discountAmount), 0),
+                   COALESCE(SUM(p.vatAmount), 0)
+            FROM Payment p
+            WHERE p.paymentStatus = :status
+              AND p.paidAt >= :start
+              AND p.paidAt < :end
+            GROUP BY p.paymentMethod
+            """)
+    List<Object[]> aggregateByPaymentMethodInPaidRange(
+            @Param("status") EPaymentStatus status,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end
+    );
+
+    @Query("""
+            SELECT p.paidAt,
+                   p.paymentMethod,
+                   p.amount,
+                   p.discountAmount,
+                   p.vatAmount
+            FROM Payment p
+            WHERE p.paymentStatus = :status
+              AND p.paidAt >= :start
+              AND p.paidAt < :end
+            ORDER BY p.paidAt ASC
+            """)
+    List<Object[]> findPaidPaymentMetricsInRange(
+            @Param("status") EPaymentStatus status,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end
+    );
 }

@@ -1,6 +1,8 @@
 package vn.edu.ut.resto.service.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import vn.edu.ut.resto.scheduler.DailyReportSyncEvent;
 
 
 import org.springframework.stereotype.Service;
@@ -97,6 +99,9 @@ public class PaymentServiceImpl
 
     @Autowired
     private RealtimePublisher realtimePublisher;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
 
     // ==================================================
@@ -535,6 +540,14 @@ public class PaymentServiceImpl
         publishPaymentCompleted(
                 savedPayment,
                 order
+        );
+
+        eventPublisher.publishEvent(
+                new DailyReportSyncEvent(
+                        savedPayment.getPaidAt() != null
+                                ? savedPayment.getPaidAt().toLocalDate()
+                                : java.time.LocalDate.now()
+                )
         );
 
 
