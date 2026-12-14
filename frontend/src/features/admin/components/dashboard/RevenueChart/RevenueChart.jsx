@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import {
   Area,
   AreaChart,
@@ -11,42 +9,54 @@ import {
   YAxis,
 } from "recharts";
 
-import {
-  HOURLY_REVENUE_DATA,
-  MONTHLY_REVENUE_DATA,
-  WEEKLY_REVENUE_DATA,
-} from "../../../../../data/adminDashboardMock";
-
 import { formatCurrency } from "../../../../../utils/formatCurrency";
 
 import styles from "./RevenueChart.module.css";
 
-function RevenueChart() {
-  const [timeframe, setTimeframe] = useState("hourly");
+const formatYAxisTick = (value) => {
+  const num = Number(value) || 0;
+  if (num >= 1_000_000) {
+    const millions = num / 1_000_000;
+    return `${Number.isInteger(millions) ? millions : millions.toFixed(1)}M`;
+  }
+  if (num >= 1_000) {
+    return `${Math.round(num / 1_000)}K`;
+  }
+  return String(num);
+};
 
-  const currentData =
-    timeframe === "hourly"
-      ? HOURLY_REVENUE_DATA
-      : timeframe === "weekly"
-        ? WEEKLY_REVENUE_DATA
-        : MONTHLY_REVENUE_DATA;
+function RevenueChart({
+  timeframe = "HOURLY",
+  onTimeframeChange,
+  chartData,
+  loading = false,
+}) {
+  const points = chartData?.points ?? [];
+  const peakHours = chartData?.peakHours ?? [];
 
-  const dataKey =
-    timeframe === "hourly" ? "hour" : timeframe === "weekly" ? "day" : "month";
+  const availableLabels = new Set(points.map((point) => point.label));
+  const lastLabel = points.length > 0 ? points[points.length - 1].label : null;
+
+  const peakSummaryText =
+    peakHours.length > 0
+      ? peakHours.map((p) => `${p.startHour} - ${p.endHour}`).join(" & ")
+      : null;
 
   const title =
-    timeframe === "hourly"
-      ? "Thống Kê Doanh Thu Theo Giờ (Hôm nay)"
-      : timeframe === "weekly"
-        ? "Thống Kê Doanh Thu Trong 1 Tuần"
+    timeframe === "HOURLY"
+      ? "Thống Kê Doanh Thu Theo Giờ"
+      : timeframe === "WEEKLY"
+        ? "Thống Kê Doanh Thu Theo Ngày (1 Tuần)"
         : "Thống Kê Doanh Thu Theo Tháng";
 
   const subtitle =
-    timeframe === "hourly"
-      ? "Đã làm nổi bật 2 khung giờ cao điểm chính: 12:00 - 13:30 & 18:00 - 19:30"
-      : timeframe === "weekly"
-        ? "Doanh thu tập trung cao nhất vào Thứ 7 & Chủ Nhật"
-        : "Theo dõi xu hướng doanh thu trong 12 tháng";
+    timeframe === "HOURLY"
+      ? peakSummaryText
+        ? `Khung giờ cao điểm nổi bật: ${peakSummaryText}`
+        : "Chưa ghi nhận khung giờ cao điểm trong ngày đã chọn"
+      : timeframe === "WEEKLY"
+        ? `Tổng doanh thu kỳ biểu đồ: ${formatCurrency(chartData?.totalRevenue ?? 0)} (${chartData?.totalOrders ?? 0} đơn)`
+        : `Tổng doanh thu cả năm: ${formatCurrency(chartData?.totalRevenue ?? 0)} (${chartData?.totalOrders ?? 0} đơn)`;
 
   return (
     <article className={styles.panel}>
@@ -55,35 +65,35 @@ function RevenueChart() {
           <div className={styles.titleRow}>
             <h2>{title}</h2>
 
-            {timeframe === "hourly" && (
+            {timeframe === "HOURLY" && peakHours.length > 0 && (
               <span className={styles.peakBadge}>🔥 Giờ cao điểm</span>
             )}
           </div>
 
-          <p>{subtitle}</p>
+          <p>{loading ? "Đang tải dữ liệu biểu đồ..." : subtitle}</p>
         </div>
 
         <div className={styles.tabs}>
           <button
             type="button"
-            className={timeframe === "hourly" ? styles.activeTab : styles.tab}
-            onClick={() => setTimeframe("hourly")}
+            className={timeframe === "HOURLY" ? styles.activeTab : styles.tab}
+            onClick={() => onTimeframeChange?.("HOURLY")}
           >
             Theo Giờ
           </button>
 
           <button
             type="button"
-            className={timeframe === "weekly" ? styles.activeTab : styles.tab}
-            onClick={() => setTimeframe("weekly")}
+            className={timeframe === "WEEKLY" ? styles.activeTab : styles.tab}
+            onClick={() => onTimeframeChange?.("WEEKLY")}
           >
             Trong 1 Tuần
           </button>
 
           <button
             type="button"
-            className={timeframe === "monthly" ? styles.activeTab : styles.tab}
-            onClick={() => setTimeframe("monthly")}
+            className={timeframe === "MONTHLY" ? styles.activeTab : styles.tab}
+            onClick={() => onTimeframeChange?.("MONTHLY")}
           >
             Trong 1 Tháng/Năm
           </button>
@@ -92,7 +102,7 @@ function RevenueChart() {
 
       <div className={styles.chart}>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={currentData}>
+          <AreaChart data={points}>
             <defs>
               <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.38} />
@@ -107,38 +117,45 @@ function RevenueChart() {
               vertical={false}
             />
 
-            {timeframe === "hourly" && (
-              <>
-                <ReferenceArea
-                  x1="10:00"
-                  x2="12:00"
-                  fill="#fef3c7"
-                  fillOpacity={0.55}
-                  stroke="#f59e0b"
-                  strokeDasharray="3 3"
-                />
+            {timeframe === "HOURLY" &&
+              peakHours.map((peak) => {
+                const x1 = availableLabels.has(peak.startHour)
+                  ? peak.startHour
+                  : null;
+                const x2 = availableLabels.has(peak.endHour)
+                  ? peak.endHour
+                  : lastLabel;
 
-                <ReferenceArea
-                  x1="16:00"
-                  x2="18:00"
-                  fill="#fef3c7"
-                  fillOpacity={0.55}
-                  stroke="#f59e0b"
-                  strokeDasharray="3 3"
-                />
-              </>
-            )}
+                if (!x1 || !x2) {
+                  return null;
+                }
 
-            <XAxis dataKey={dataKey} tickLine={false} axisLine={false} />
+                return (
+                  <ReferenceArea
+                    key={`${peak.startHour}-${peak.endHour}`}
+                    x1={x1}
+                    x2={x2}
+                    fill="#fef3c7"
+                    fillOpacity={0.55}
+                    stroke="#f59e0b"
+                    strokeDasharray="3 3"
+                  />
+                );
+              })}
+
+            <XAxis dataKey="label" tickLine={false} axisLine={false} />
 
             <YAxis
               tickLine={false}
               axisLine={false}
-              tickFormatter={(value) => `${Math.round(value / 1000000)}M`}
+              tickFormatter={formatYAxisTick}
             />
 
             <Tooltip
-              formatter={(value) => [formatCurrency(value), "Doanh Thu"]}
+              formatter={(value, _name, item) => [
+                `${formatCurrency(value)} (${item?.payload?.orders ?? 0} đơn)`,
+                "Doanh Thu",
+              ]}
             />
 
             <Area
@@ -152,7 +169,7 @@ function RevenueChart() {
         </ResponsiveContainer>
       </div>
 
-      {timeframe === "hourly" && (
+      {timeframe === "HOURLY" && (
         <div className={styles.notice}>
           <div>
             <span />
@@ -163,8 +180,9 @@ function RevenueChart() {
           </div>
 
           <p>
-            Gợi ý: Cần xếp thêm 2 phục vụ & 1 phụ bếp trong khung giờ 11:30 -
-            13:30 và 17:30 - 19:30
+            {peakSummaryText
+              ? `Gợi ý: Tập trung nhân sự phục vụ & bếp trong khung giờ cao điểm ${peakSummaryText}`
+              : "Hệ thống sẽ tự động làm nổi bật 2 khung giờ doanh thu cao nhất khi có đơn thanh toán trong ngày."}
           </p>
         </div>
       )}

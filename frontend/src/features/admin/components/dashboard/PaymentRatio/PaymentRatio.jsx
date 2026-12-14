@@ -1,10 +1,5 @@
 import { CreditCard, DollarSign, QrCode } from "lucide-react";
 
-import {
-  DASHBOARD_SUMMARY,
-  PAYMENT_METHODS,
-} from "../../../../../data/adminDashboardMock";
-
 import { formatCurrency } from "../../../../../utils/formatCurrency";
 
 import styles from "./PaymentRatio.module.css";
@@ -12,16 +7,43 @@ import styles from "./PaymentRatio.module.css";
 const PAYMENT_ICONS = {
   cash: DollarSign,
   vietqr: QrCode,
-  card: CreditCard,
 };
 
 const PAYMENT_COLOR_CLASSES = {
   cash: "cash",
   vietqr: "vietqr",
-  card: "credit",
 };
 
-function PaymentRatio() {
+const EMPTY_METHODS = [
+  {
+    id: "cash",
+    method: "CASH",
+    name: "Tiền Mặt",
+    englishName: "Cash",
+    description: "Thanh toán trực tiếp tại két",
+    amount: 0,
+    orderCount: 0,
+    revenuePercentage: 0,
+    orderPercentage: 0,
+  },
+  {
+    id: "vietqr",
+    method: "VIETQR",
+    name: "Chuyển Khoản VietQR",
+    englishName: "",
+    description: "Mã QR tự động khớp lệnh",
+    amount: 0,
+    orderCount: 0,
+    revenuePercentage: 0,
+    orderPercentage: 0,
+  },
+];
+
+function PaymentRatio({ paymentRatio, loading = false }) {
+  const totalRevenue = paymentRatio?.totalRevenue ?? 0;
+  const methods =
+    paymentRatio?.methods?.length > 0 ? paymentRatio.methods : EMPTY_METHODS;
+
   return (
     <section className={styles.panel}>
       <div className={styles.header}>
@@ -32,34 +54,41 @@ function PaymentRatio() {
           </h2>
 
           <p>
-            Phân bổ cơ cấu doanh thu theo tiền mặt, chuyển khoản VietQR và thẻ
-            POS
+            Phân bổ cơ cấu doanh thu theo tiền mặt và chuyển khoản VietQR
           </p>
         </div>
 
         <strong className={styles.total}>
-          Tổng Doanh Thu: {formatCurrency(DASHBOARD_SUMMARY.todayRevenue)}
+          Tổng Doanh Thu:{" "}
+          {loading && !paymentRatio ? "..." : formatCurrency(totalRevenue)}
         </strong>
       </div>
 
       <div className={styles.bar}>
-        {PAYMENT_METHODS.map((method) => (
-          <span
-            key={method.id}
-            className={styles[PAYMENT_COLOR_CLASSES[method.id]]}
-            style={{
-              width: `${method.percentage}%`,
-            }}
-          />
-        ))}
+        {methods.map((method) => {
+          const methodKey = (method.id || method.method || "").toLowerCase();
+          return (
+            <span
+              key={method.method || method.id}
+              className={styles[PAYMENT_COLOR_CLASSES[methodKey] || "cash"]}
+              style={{
+                width: `${method.revenuePercentage ?? 0}%`,
+              }}
+            />
+          );
+        })}
       </div>
 
       <div className={styles.grid}>
-        {PAYMENT_METHODS.map((method) => {
-          const Icon = PAYMENT_ICONS[method.id];
+        {methods.map((method) => {
+          const methodKey = (method.id || method.method || "").toLowerCase();
+          const Icon = PAYMENT_ICONS[methodKey] || DollarSign;
+          const revenuePct = method.revenuePercentage ?? 0;
+          const orderPct = method.orderPercentage ?? 0;
+          const orderCount = method.orderCount ?? 0;
 
           return (
-            <article key={method.id} className={styles.card}>
+            <article key={method.method || method.id} className={styles.card}>
               <div className={styles.cardHeader}>
                 <div>
                   <Icon size={16} />
@@ -71,18 +100,18 @@ function PaymentRatio() {
                   </strong>
                 </div>
 
-                <span>{method.percentage}%</span>
+                <span>{revenuePct}%</span>
               </div>
 
               <strong className={styles.amount}>
-                {formatCurrency(method.amount)}
+                {formatCurrency(method.amount ?? 0)}
               </strong>
 
               <div className={styles.progress}>
                 <span
-                  className={styles[PAYMENT_COLOR_CLASSES[method.id]]}
+                  className={styles[PAYMENT_COLOR_CLASSES[methodKey] || "cash"]}
                   style={{
-                    width: `${method.percentage}%`,
+                    width: `${revenuePct}%`,
                   }}
                 />
               </div>
@@ -90,7 +119,9 @@ function PaymentRatio() {
               <div className={styles.description}>
                 <span>{method.description}</span>
 
-                <span>{method.percentage}% tổng đơn</span>
+                <span>
+                  {orderPct}% tổng đơn ({orderCount} đơn)
+                </span>
               </div>
             </article>
           );

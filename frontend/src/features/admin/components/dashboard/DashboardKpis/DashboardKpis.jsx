@@ -3,40 +3,60 @@ import {
   Layers3,
   ShoppingBag,
   Soup,
+  TrendingDown,
   TrendingUp,
 } from "lucide-react";
 
-import { DASHBOARD_SUMMARY } from "../../../../../data/adminDashboardMock";
 import { formatCurrency } from "../../../../../utils/formatCurrency";
 
 import KpiCard from "../KpiCard/KpiCard";
 
 import styles from "./DashboardKpis.module.css";
 
-function DashboardKpis() {
-  const availableTables =
-    DASHBOARD_SUMMARY.totalTables - DASHBOARD_SUMMARY.occupiedTables;
+function DashboardKpis({ summary, dayCount = 1, isToday = true, loading = false }) {
+  const totalRevenue = summary?.totalRevenue ?? 0;
+  const revenueGrowth = summary?.revenueGrowthPercent ?? 0;
+  const totalOrders = summary?.totalOrders ?? 0;
+  const activeOrders = summary?.activeOrders ?? 0;
+  const averageBill = summary?.averageBill ?? 0;
+  const averageItems = summary?.averageItemsPerOrder ?? 0;
+  const occupiedTables = summary?.occupiedTables ?? 0;
+  const availableTables = summary?.availableTables ?? 0;
+  const totalTables = summary?.totalTables ?? 0;
+  const occupancyRate = Math.round(summary?.occupancyRate ?? 0);
 
-  const occupancyRate = Math.round(
-    (DASHBOARD_SUMMARY.occupiedTables / DASHBOARD_SUMMARY.totalTables) * 100,
-  );
+  const isNegativeGrowth = revenueGrowth < 0;
+  const growthPrefix = revenueGrowth > 0 ? "+" : "";
+  const comparisonText =
+    dayCount === 1
+      ? isToday
+        ? "so với hôm qua"
+        : "so với ngày trước đó"
+      : `so với ${dayCount} ngày trước`;
+
+  const revenueLabel =
+    dayCount === 1 && isToday
+      ? "Doanh Thu Hôm Nay"
+      : dayCount === 1
+        ? "Doanh Thu Trong Ngày"
+        : `Doanh Thu (${dayCount} Ngày)`;
 
   return (
     <section className={styles.grid}>
       <KpiCard
-        label="Doanh Thu Hôm Nay"
-        value={formatCurrency(DASHBOARD_SUMMARY.todayRevenue)}
-        description={`+${DASHBOARD_SUMMARY.revenueGrowth}% so với hôm qua`}
-        descriptionType="success"
-        descriptionIcon={TrendingUp}
+        label={revenueLabel}
+        value={loading && !summary ? "..." : formatCurrency(totalRevenue)}
+        description={`${growthPrefix}${revenueGrowth}% ${comparisonText}`}
+        descriptionType={isNegativeGrowth ? "danger" : "success"}
+        descriptionIcon={isNegativeGrowth ? TrendingDown : TrendingUp}
         icon={DollarSign}
         iconType="indigo"
       />
 
       <KpiCard
         label="Tổng Đơn Đã Phục Vụ"
-        value={`${DASHBOARD_SUMMARY.totalOrders} đơn`}
-        description={`${DASHBOARD_SUMMARY.actualOrders} đơn thực tế trên máy`}
+        value={loading && !summary ? "..." : `${totalOrders} đơn`}
+        description={`${activeOrders} đơn đang phục vụ trên máy`}
         descriptionType="primary"
         icon={ShoppingBag}
         iconType="purple"
@@ -44,8 +64,8 @@ function DashboardKpis() {
 
       <KpiCard
         label="Trung Bình / Đơn"
-        value={formatCurrency(DASHBOARD_SUMMARY.averageBill)}
-        description={`${DASHBOARD_SUMMARY.averageItems} món / đơn`}
+        value={loading && !summary ? "..." : formatCurrency(averageBill)}
+        description={`${averageItems} món / đơn`}
         descriptionType="success"
         icon={Soup}
         iconType="green"
@@ -53,7 +73,11 @@ function DashboardKpis() {
 
       <KpiCard
         label="Tỷ Lệ Bàn Có Khách"
-        value={`${DASHBOARD_SUMMARY.occupiedTables}/${DASHBOARD_SUMMARY.totalTables} bàn (${occupancyRate}%)`}
+        value={
+          loading && !summary
+            ? "..."
+            : `${occupiedTables}/${totalTables} bàn (${occupancyRate}%)`
+        }
         description={`${availableTables} bàn trống sẵn sàng`}
         descriptionType="warning"
         icon={Layers3}

@@ -66,6 +66,10 @@
   color: var(--color-warning-hover);
 }
 
+.danger {
+  color: #dc2626;
+}
+
 .icon {
   width: 48px;
   height: 48px;

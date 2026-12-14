@@ -15,7 +15,7 @@ import styles from "./MenuTable.module.css";
 
 function MenuTable({ menuItems, onEdit, onDelete, onRestore, onToggleStock }) {
   const [previewImage, setPreviewImage] = useState(null);
-  
+
   return (
     <div className={styles.wrapper}>
       <table className={styles.table}>
@@ -33,7 +33,7 @@ function MenuTable({ menuItems, onEdit, onDelete, onRestore, onToggleStock }) {
 
             <th>Trạng Thái Kho</th>
 
-            <th className={styles.actionsHeader}>Thao Tác CRUD</th>
+            <th className={styles.actionsHeader}>Thao Tác</th>
           </tr>
         </thead>
 
