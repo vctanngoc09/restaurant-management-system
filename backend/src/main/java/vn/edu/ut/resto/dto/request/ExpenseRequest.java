@@ -1,10 +1,10 @@
 package vn.edu.ut.resto.dto.request;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import vn.edu.ut.resto.model.enums.EExpenseFundingSource;
 
 import java.time.LocalDate;
 
@@ -17,7 +17,11 @@ public class ExpenseRequest {
     private Long categoryId;
 
     @NotNull(message = "Số tiền không được để trống!")
+    @Positive(message = "Số tiền phải lớn hơn 0!")
+    @DecimalMax(value = "" + Double.MAX_VALUE, message = "Số tiền phải là số hữu hạn!")
     private Double amount;
+
+    private EExpenseFundingSource fundingSource;
 
     @Size(max = 500, message = "Ghi chú không được vượt quá 500 ký tự!")
     private String note;
@@ -51,10 +55,12 @@ public class ExpenseRequest {
         this.amount = amount;
     }
 
-    @JsonIgnore
-    @AssertTrue(message = "Số tiền phải là số hữu hạn lớn hơn 0!")
-    public boolean isAmountValid() {
-        return amount == null || (Double.isFinite(amount) && amount > 0);
+    public EExpenseFundingSource getFundingSource() {
+        return fundingSource;
+    }
+
+    public void setFundingSource(EExpenseFundingSource fundingSource) {
+        this.fundingSource = fundingSource;
     }
 
     public String getNote() {

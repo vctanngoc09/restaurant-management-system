@@ -10,6 +10,7 @@ import vn.edu.ut.resto.model.Payment;
 import vn.edu.ut.resto.model.enums.EPaymentMethod;
 import vn.edu.ut.resto.model.enums.EPaymentStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     // ==================================================
     // DASHBOARD & DAILY REPORT QUERIES
     // ==================================================
+
+    @Query("""
+            SELECT COALESCE(SUM(p.amount), 0)
+            FROM Payment p
+            WHERE p.paymentStatus = :status AND p.paidAt IS NOT NULL
+            """)
+    BigDecimal sumPaidAmount(@Param("status") EPaymentStatus status);
 
     @Query("""
             SELECT p.paymentMethod,

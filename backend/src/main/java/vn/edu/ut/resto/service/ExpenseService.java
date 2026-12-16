@@ -1,14 +1,15 @@
 package vn.edu.ut.resto.service;
 
-import org.springframework.data.domain.Page;
+import vn.edu.ut.resto.dto.request.ExpenseFilterRequest;
 import vn.edu.ut.resto.dto.request.ExpenseRequest;
+import vn.edu.ut.resto.dto.response.ExpensePageResponse;
 import vn.edu.ut.resto.dto.response.ExpenseResponse;
 
 public interface ExpenseService {
 
     ExpenseResponse createExpense(ExpenseRequest request);
 
-    Page<ExpenseResponse> getAllExpenses(int page, int size);
+    ExpensePageResponse getAllExpenses(ExpenseFilterRequest filter);
 
     ExpenseResponse getExpenseById(Long id);
 

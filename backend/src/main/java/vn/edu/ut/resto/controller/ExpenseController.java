@@ -6,10 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.ut.resto.dto.request.ExpenseFilterRequest;
 import vn.edu.ut.resto.dto.request.ExpenseRequest;
 import vn.edu.ut.resto.dto.response.ApiResponse;
 import vn.edu.ut.resto.dto.response.ExpenseResponse;
-import vn.edu.ut.resto.dto.response.PageResponse;
+import vn.edu.ut.resto.dto.response.ExpensePageResponse;
 import vn.edu.ut.resto.service.ExpenseService;
 
 
@@ -32,11 +33,10 @@ public class ExpenseController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<ExpenseResponse>>> getAllExpenses(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
+    public ResponseEntity<ApiResponse<ExpensePageResponse>> getAllExpenses(
+            @Valid @ModelAttribute ExpenseFilterRequest filter
     ) {
-        PageResponse<ExpenseResponse> expenses = PageResponse.from(expenseService.getAllExpenses(page, size));
+        ExpensePageResponse expenses = expenseService.getAllExpenses(filter);
         return ResponseEntity.ok(new ApiResponse<>(200, "Lấy danh sách khoản chi thành công!", expenses));
     }
 

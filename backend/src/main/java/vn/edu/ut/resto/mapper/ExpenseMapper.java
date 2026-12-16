@@ -10,11 +10,17 @@ import vn.edu.ut.resto.model.User;
 @Component
 public class ExpenseMapper {
 
-    public Expense toEntity(ExpenseRequest request, ExpenseCategory category, User spender, User createdBy) {
+    public Expense toEntity(
+            ExpenseRequest request,
+            ExpenseCategory category,
+            User spender,
+            User createdBy
+    ) {
         return new Expense(
                 request.getExpenseDate(),
                 category,
                 request.getAmount(),
+                request.getFundingSource(),
                 request.getNote(),
                 spender,
                 createdBy
@@ -30,6 +36,9 @@ public class ExpenseMapper {
             expense.setExpenseDate(request.getExpenseDate());
         }
         expense.setAmount(request.getAmount());
+        if (request.getFundingSource() != null) {
+            expense.setFundingSource(request.getFundingSource());
+        }
         expense.setNote(request.getNote());
     }
 
@@ -44,6 +53,7 @@ public class ExpenseMapper {
         response.setCategoryId(expense.getCategory().getId());
         response.setCategoryName(expense.getCategory().getName());
         response.setAmount(expense.getAmount());
+        response.setFundingSource(expense.getFundingSource());
         response.setNote(expense.getNote());
         response.setCreatedBy(expense.getCreatedBy().getId());
         response.setCreatedAt(expense.getCreatedAt());

@@ -1,5 +1,7 @@
 package vn.edu.ut.resto.dto.response;
 
+import vn.edu.ut.resto.model.enums.EExpenseFundingSource;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -10,6 +12,7 @@ public class ExpenseResponse {
     private Long categoryId;
     private String categoryName;
     private Double amount;
+    private EExpenseFundingSource fundingSource;
     private String note;
     private Long spenderId;
     private String spenderName;
@@ -62,6 +65,14 @@ public class ExpenseResponse {
 
     public void setAmount(Double amount) {
         this.amount = amount;
+    }
+
+    public EExpenseFundingSource getFundingSource() {
+        return fundingSource;
+    }
+
+    public void setFundingSource(EExpenseFundingSource fundingSource) {
+        this.fundingSource = fundingSource;
     }
 
     public String getNote() {
