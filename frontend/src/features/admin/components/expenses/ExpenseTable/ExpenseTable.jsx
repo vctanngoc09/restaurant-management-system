@@ -1,3 +1,5 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { fundingSourceLabel } from "../fundingSources";
 import {
   ActionButton,
   ActionGroup,
@@ -7,17 +9,36 @@ import { formatCurrency } from "../../../../../utils/formatCurrency";
 
 import styles from "./ExpenseTable.module.css";
 
-function ExpenseTable({ expenses, deletingId = null, onEdit, onDelete }) {
+function SortHeader({ field, children, sortBy, sortDir, onSort }) {
+  const active = sortBy === field;
+  const ascending = sortDir === "asc";
+  const Icon = active ? (ascending ? ArrowUp : ArrowDown) : ArrowUpDown;
+  const direction = ascending ? "ascending" : "descending";
+
+  return (
+    <th aria-sort={active ? direction : "none"}>
+      <button className={styles.sort} onClick={() => onSort(field)}>
+        {children} <Icon size={14} />
+      </button>
+    </th>
+  );
+}
+
+function ExpenseTable({
+  expenses, sortBy, sortDir, onSort, onView, onDuplicate, duplicateDisabled, onEdit, onDelete,
+}) {
+  const sortProps = { sortBy, sortDir, onSort };
   return (
     <div className={styles.wrapper}>
       <table className={styles.table}>
         <thead>
           <tr>
-            <th>Mã Khoản Chi</th>
-            <th>Ngày</th>
+            <th>Mã phiếu</th>
+            <SortHeader field="expenseDate" {...sortProps}>Ngày</SortHeader>
             <th>Hạng Mục Chi</th>
-            <th>Người Chi (Phê Duyệt)</th>
-            <th>Số Tiền</th>
+            <th>Người chi</th>
+            <th>Nguồn tiền</th>
+            <SortHeader field="amount" {...sortProps}>Số tiền</SortHeader>
             <th>Ghi Chú</th>
             <th className={styles.actionsColumn}>Thao Tác</th>
           </tr>
@@ -26,17 +47,18 @@ function ExpenseTable({ expenses, deletingId = null, onEdit, onDelete }) {
         <tbody>
           {expenses.length === 0 ? (
             <tr>
-              <td colSpan={7} className={styles.empty}>
+              <td colSpan={8} className={styles.empty}>
                 Chưa có khoản chi nào phù hợp với bộ lọc.
               </td>
             </tr>
           ) : (
-            expenses.map((expense) => {
-              const isDeleting = deletingId === expense.id;
-
-              return (
+            expenses.map((expense) => (
                 <tr key={expense.id}>
-                  <td className={styles.id}>{expense.code}</td>
+                  <td>
+                    <button className={styles.id} onClick={() => onView(expense)}>
+                      {expense.code}
+                    </button>
+                  </td>
 
                   <td>{expense.displayDate}</td>
 
@@ -52,12 +74,13 @@ function ExpenseTable({ expenses, deletingId = null, onEdit, onDelete }) {
                     )}
                   </td>
 
+                  <td>{fundingSourceLabel(expense.fundingSource)}</td>
                   <td className={styles.amount}>
                     -{formatCurrency(expense.amount)}
                   </td>
 
                   <td className={styles.note} title={expense.note || ""}>
-                    {expense.note || "Không có ghi chú"}
+                    {expense.note || "—"}
                   </td>
 
                   <td>
@@ -66,20 +89,24 @@ function ExpenseTable({ expenses, deletingId = null, onEdit, onDelete }) {
                         action="edit"
                         title="Sửa khoản chi"
                         onClick={() => onEdit(expense)}
-                        disabled={isDeleting}
                       />
 
                       <ActionButton
+                        action="duplicate"
+                        title="Nhân bản khoản chi"
+                        disabled={duplicateDisabled}
+                        onClick={() => onDuplicate(expense)}
+                      />
+                      <ActionButton
+                        className={styles.delete}
                         action="delete"
                         title="Xóa khoản chi"
                         onClick={() => onDelete(expense)}
-                        disabled={isDeleting}
                       />
                     </ActionGroup>
                   </td>
                 </tr>
-              );
-            })
+            ))
           )}
         </tbody>
       </table>

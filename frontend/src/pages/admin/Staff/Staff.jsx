@@ -8,8 +8,6 @@ import AddButton from "../../../components/common/AddButton";
 
 import { toast } from "react-toastify";
 
-import AdminPageHeader from "../../../features/admin/components/common/AdminPageHeader/AdminPageHeader";
-
 import StaffCard from "../../../features/admin/components/staff/StaffCard/StaffCard";
 
 import StaffFormModal from "../../../features/admin/components/staff/StaffFormModal/StaffFormModal";
@@ -302,9 +300,9 @@ function Staff() {
         currentStaff.map((item) =>
           item.id === staff.id
             ? {
-                ...item,
-                status: "INACTIVE",
-              }
+              ...item,
+              status: "INACTIVE",
+            }
             : item,
         ),
       );
@@ -386,11 +384,6 @@ function Staff() {
 
   return (
     <div className={styles.page}>
-      {/* =======================
-          GLOBAL ADMIN HEADER
-      ======================= */}
-
-      <AdminPageHeader title="Quản Lý Nhân Viên" />
 
       {/* =======================
           STAFF MANAGEMENT

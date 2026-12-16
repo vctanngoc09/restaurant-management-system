@@ -3,12 +3,12 @@
 
   overflow-x: auto;
 
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-top: 1px solid var(--color-border);
 }
 
 .table {
-  min-width: 930px;
+  min-width: 820px;
+  width: 100%;
 
   font-size: 11px;
 }
@@ -22,7 +22,7 @@
 }
 
 .table th {
-  padding: 13px 12px;
+  padding: 12px 8px;
 
   text-align: left;
 
@@ -33,7 +33,7 @@
 }
 
 .table td {
-  padding: 13px 12px;
+  padding: 12px 8px;
 
   color: var(--color-text-secondary);
 
@@ -43,6 +43,14 @@
 
 .table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.table :is(th, td):first-child {
+  padding-left: 16px;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 16px;
 }
 
 .table tbody tr:hover {
@@ -75,7 +83,7 @@
 }
 
 .note {
-  max-width: 280px;
+  max-width: clamp(85px, 12vw, 220px);
 
   overflow: hidden;
 
@@ -94,3 +102,22 @@
 
   text-align: center;
 }
+
+.id:hover { text-decoration: underline; }
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+}
+.sort:hover, th[aria-sort="ascending"] .sort, th[aria-sort="descending"] .sort {
+  color: var(--color-primary);
+}
+.sort, .amount, .table td:nth-child(2) { white-space: nowrap; }
+.table td:nth-child(3), .table td:nth-child(4) {
+  max-width: 155px;
+  overflow-wrap: anywhere;
+}
+.delete { margin-left: 6px; }

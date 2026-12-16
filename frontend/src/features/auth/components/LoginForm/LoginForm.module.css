@@ -76,7 +76,7 @@
   align-items: center;
 }
 
-.inputWrapper svg {
+.inputWrapper>svg {
   position: absolute;
 
   left: 14px;
@@ -90,7 +90,7 @@
   width: 100%;
   height: 46px;
 
-  padding: 0 14px 0 42px;
+  padding: 0 42px 0 42px;
 
   outline: none;
 
@@ -105,6 +105,28 @@
     border-color var(--transition-normal),
     box-shadow var(--transition-normal),
     background var(--transition-normal);
+}
+
+.togglePassword {
+  position: absolute;
+  right: 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 4px;
+  border: none;
+  background: transparent;
+
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  transition: color var(--transition-fast);
+}
+
+.togglePassword:hover {
+  color: var(--color-text-primary);
 }
 
 .inputWrapper input::placeholder {
@@ -184,11 +206,9 @@
   font-weight: 700;
 
   background:
-    linear-gradient(
-      90deg,
+    linear-gradient(90deg,
       var(--color-primary),
-      #5138ee
-    );
+      #5138ee);
 
   box-shadow:
     0 5px 14px rgba(79, 70, 229, 0.25);

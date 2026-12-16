@@ -4,8 +4,6 @@ import { toast } from "react-toastify";
 
 import Pagination from "../../../components/common/Pagination/Pagination";
 
-import AdminPageHeader from "../../../features/admin/components/common/AdminPageHeader/AdminPageHeader";
-
 import OrderFilters from "../../../features/admin/components/orders/OrderFilters/OrderFilters";
 
 import OrderTable from "../../../features/admin/components/orders/OrderTable/OrderTable";
@@ -682,7 +680,6 @@ function Orders() {
 
   return (
     <div className={styles.page}>
-      <AdminPageHeader title="Danh Sách Quản Lý Đơn Hàng" />
 
       <section className={styles.panel}>
         <div className={styles.panelHeader}>

@@ -6,8 +6,6 @@ import AddButton from "../../../components/common/AddButton";
 
 import Pagination from "../../../components/common/Pagination/Pagination";
 
-import AdminPageHeader from "../../../features/admin/components/common/AdminPageHeader/AdminPageHeader";
-
 import MenuTable from "../../../features/admin/components/menu/MenuTable/MenuTable";
 
 import MenuFormModal from "../../../features/admin/components/menu/MenuFormModal/MenuFormModal";
@@ -363,9 +361,9 @@ function Menu() {
 
       toast.error(
         error.response?.data?.message ||
-          (editingItem
-            ? "Không thể cập nhật món ăn."
-            : "Không thể thêm món ăn."),
+        (editingItem
+          ? "Không thể cập nhật món ăn."
+          : "Không thể thêm món ăn."),
       );
     }
   };
@@ -501,22 +499,13 @@ function Menu() {
 
       toast.error(
         error.response?.data?.message ||
-          "Không thể thay đổi trạng thái món ăn.",
+        "Không thể thay đổi trạng thái món ăn.",
       );
     }
   };
 
   return (
     <div className={styles.page}>
-      {/* =========================
-          PAGE HEADER
-      ========================= */}
-
-      <AdminPageHeader title="Quản Lý Thực Đơn & Kho Món" />
-
-      {/* =========================
-          MENU MANAGEMENT
-      ========================= */}
 
       <section className={styles.panel}>
         {/* =========================

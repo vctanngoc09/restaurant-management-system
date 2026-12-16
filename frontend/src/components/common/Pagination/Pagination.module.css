@@ -42,7 +42,7 @@
     color 0.2s ease;
 }
 
-.pageButton:hover,
+.pageButton:hover:not(:disabled),
 .navigationButton:hover:not(:disabled) {
   border-color: #4f46e5;
 
@@ -59,7 +59,8 @@
   color: #ffffff;
 }
 
-.navigationButton:disabled {
+.navigationButton:disabled,
+.pageButton:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -75,4 +76,79 @@
 
   font-size: 14px;
   font-weight: 600;
+}
+
+.footer {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.pageInfo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.pageInfo strong {
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.pageInfo select {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: 11px;
+}
+.footer .pagination {
+  margin-top: 0;
+  max-width: 100%;
+  gap: 5px;
+}
+
+.footer :is(.pageButton, .navigationButton) {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  font-size: 12px;
+  border-radius: 50%;
+}
+
+.footer .pageList {
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.footer .ellipsis {
+  width: 16px;
+}
+
+@container (max-width: 640px) {
+  .pageInfo {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .footer .pagination {
+    margin-inline: auto;
+  }
+}
+
+@container (max-width: 340px) {
+  .footer .pagination, .footer .pageList {
+    gap: 3px;
+  }
+  .footer :is(.pageButton, .navigationButton) {
+    min-width: 26px;
+    height: 26px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
 }

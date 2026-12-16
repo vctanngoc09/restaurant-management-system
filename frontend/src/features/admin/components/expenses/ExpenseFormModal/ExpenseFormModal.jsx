@@ -2,11 +2,13 @@ import { useEffect, useMemo } from "react";
 
 import { X } from "lucide-react";
 
+import { fundingSources } from "../fundingSources";
 import styles from "./ExpenseFormModal.module.css";
 
 function ExpenseFormModal({
   open,
   editingExpense,
+  duplicateCode,
   form,
   categories = [],
   categoriesLoading = false,
@@ -126,7 +128,7 @@ function ExpenseFormModal({
       >
         <header className={styles.header}>
           <h2>
-            {editingExpense ? "Sửa Khoản Chi Phí" : "+ Thêm Khoản Chi Phí Mới"}
+            {duplicateCode ? `Nhân bản ${duplicateCode}` : editingExpense ? "Sửa khoản chi" : "Thêm khoản chi"}
           </h2>
 
           <button
@@ -234,6 +236,24 @@ function ExpenseFormModal({
               disabled={submitting}
               required
             />
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="expense-source">Nguồn tiền</label>
+            <select
+              id="expense-source"
+              value={form.fundingSource}
+              onChange={(event) => updateField("fundingSource", event.target.value)}
+              required={!editingExpense || Boolean(editingExpense.fundingSource)}
+              disabled={submitting}
+            >
+              <option value="" disabled={!editingExpense || Boolean(editingExpense.fundingSource)}>
+                {editingExpense && !editingExpense.fundingSource ? "Chưa xác định" : "Chọn nguồn tiền"}
+              </option>
+              {Object.entries(fundingSources).map(([code, label]) => (
+                <option key={code} value={code}>{label}</option>
+              ))}
+            </select>
           </div>
 
           {/* NOTE */}

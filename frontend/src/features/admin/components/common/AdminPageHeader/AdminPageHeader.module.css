@@ -91,6 +91,7 @@
   position: relative;
 }
 
+.ledgerPopover,
 .datePopover {
   position: absolute;
   top: calc(100% + 8px);
@@ -104,6 +105,16 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+}
+
+.ledgerPopover {
+  left: 0;
+  right: auto;
+  width: min(280px, calc(100vw - 68px));
+}
+
+.ledgerPopover .presetButton:last-child {
+  grid-column: 1 / -1;
 }
 
 .presetGrid {

@@ -2,8 +2,16 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import styles from "./Pagination.module.css";
 
-function Pagination({ page, totalPages, hasNext, hasPrevious, onPageChange }) {
-  if (totalPages <= 1) {
+function Pagination({
+  page,
+  totalPages,
+  hasNext,
+  hasPrevious,
+  onPageChange,
+  showSinglePage = false,
+  disabled = false,
+}) {
+  if (totalPages < 1 || (totalPages === 1 && !showSinglePage)) {
     return null;
   }
 
@@ -26,24 +34,27 @@ function Pagination({ page, totalPages, hasNext, hasPrevious, onPageChange }) {
     // Nhiều trang
     pages.push(0);
 
-    // ...
-    if (page > 3) {
+    const last = totalPages - 1;
+    const start = Math.max(1, Math.min(page - 1, last - 2));
+    const end = Math.min(last - 1, Math.max(page + 1, 2));
+
+    if (start === 2) {
+      pages.push(1);
+    } else if (start > 2) {
       pages.push("left-ellipsis");
     }
-
-    const start = Math.max(1, page - 1);
-    const end = Math.min(totalPages - 2, page + 1);
 
     for (let i = start; i <= end; i += 1) {
       pages.push(i);
     }
 
-    // ...
-    if (page < totalPages - 4) {
+    if (end === last - 2) {
+      pages.push(last - 1);
+    } else if (end < last - 2) {
       pages.push("right-ellipsis");
     }
 
-    pages.push(totalPages - 1);
+    pages.push(last);
 
     return pages;
   };
@@ -57,7 +68,7 @@ function Pagination({ page, totalPages, hasNext, hasPrevious, onPageChange }) {
       <button
         type="button"
         className={styles.navigationButton}
-        disabled={!hasPrevious}
+        disabled={disabled || !hasPrevious}
         onClick={() => onPageChange(page - 1)}
         aria-label="Trang trước"
       >
@@ -83,7 +94,8 @@ function Pagination({ page, totalPages, hasNext, hasPrevious, onPageChange }) {
               key={item}
               type="button"
               className={`${styles.pageButton} ${active ? styles.active : ""}`}
-              onClick={() => onPageChange(item)}
+              disabled={disabled}
+              onClick={() => !active && onPageChange(item)}
               aria-current={active ? "page" : undefined}
             >
               {item + 1}
@@ -97,7 +109,7 @@ function Pagination({ page, totalPages, hasNext, hasPrevious, onPageChange }) {
       <button
         type="button"
         className={styles.navigationButton}
-        disabled={!hasNext}
+        disabled={disabled || !hasNext}
         onClick={() => onPageChange(page + 1)}
         aria-label="Trang sau"
       >

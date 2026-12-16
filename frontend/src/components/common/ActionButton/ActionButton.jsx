@@ -1,4 +1,4 @@
-import { Eye, SquarePen, Trash2, RotateCcw } from "lucide-react";
+import { Copy, Eye, SquarePen, Trash2, RotateCcw } from "lucide-react";
 
 import styles from "./ActionButton.module.css";
 
@@ -15,6 +15,11 @@ const ACTION_CONFIG = {
     className: "edit",
   },
 
+  duplicate: {
+    icon: Copy,
+    label: "Nhân bản",
+    className: "edit",
+  },
   delete: {
     icon: Trash2,
     label: "Xóa",

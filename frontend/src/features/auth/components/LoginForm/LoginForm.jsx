@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { KeyRound, Lock, Soup, User } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Lock, Soup, User } from "lucide-react";
 
 import useAuth from "../../../../hooks/useAuth";
 import authService from "../../../../services/authService";
@@ -16,6 +16,7 @@ function LoginForm() {
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -58,7 +59,7 @@ function LoginForm() {
 
       // 5. Redirect
       navigate(redirectPath, {
-        replace: true, 
+        replace: true,
       });
     } catch (error) {
       console.error("LOGIN ERROR:", error);
@@ -132,12 +133,21 @@ function LoginForm() {
 
             <input
               id="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Nhập mã PIN hoặc mật khẩu"
               autoComplete="current-password"
             />
+
+            <button
+              type="button"
+              className={styles.togglePassword}
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            >
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
           </div>
         </div>
 

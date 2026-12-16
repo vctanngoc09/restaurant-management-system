@@ -8,8 +8,6 @@ import SearchInput from "../../../components/common/SearchInput/SearchInput";
 
 import Pagination from "../../../components/common/Pagination/Pagination";
 
-import AdminPageHeader from "../../../features/admin/components/common/AdminPageHeader/AdminPageHeader";
-
 import TableCard from "../../../features/admin/components/tables/TableCard/TableCard";
 
 import TableFormModal from "../../../features/admin/components/tables/TableFormModal/TableFormModal";
@@ -357,7 +355,7 @@ function Tables() {
 
       toast.error(
         error.response?.data?.message ||
-          (editingTable ? "Không thể cập nhật bàn." : "Không thể thêm bàn."),
+        (editingTable ? "Không thể cập nhật bàn." : "Không thể thêm bàn."),
       );
     }
   };
@@ -403,9 +401,9 @@ function Tables() {
         currentTables.map((item) =>
           item.id === table.id
             ? {
-                ...item,
-                status: "INACTIVE",
-              }
+              ...item,
+              status: "INACTIVE",
+            }
             : item,
         ),
       );
@@ -498,11 +496,6 @@ function Tables() {
 
   return (
     <div className={styles.page}>
-      {/* =========================
-          PAGE HEADER
-      ========================= */}
-
-      <AdminPageHeader title="Quản Lý Sơ Đồ Bàn Ăn" />
 
       {/* =========================
           TABLE MANAGEMENT

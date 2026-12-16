@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { toast } from "react-toastify";
 
 import AddButton from "../../../components/common/AddButton";
 
-import Pagination from "../../../components/common/Pagination/Pagination";
-
-import AdminPageHeader from "../../../features/admin/components/common/AdminPageHeader/AdminPageHeader";
+import PaginationFooter from "../../../components/common/Pagination/PaginationFooter";
 
 import ExpenseSummary from "../../../features/admin/components/expenses/ExpenseSummary/ExpenseSummary";
 
@@ -26,9 +24,7 @@ import expenseCategoryService from "../../../features/admin/services/expenseCate
 
 import staffService from "../../../features/admin/services/staffService";
 
-import usePagination from "../../../hooks/usePagination";
-
-import { EXPENSE_TOTAL_REVENUE } from "../../../data/adminExpensesMock";
+import ExpenseDialog from "../../../features/admin/components/expenses/ExpenseDialog/ExpenseDialog";
 
 import styles from "./Expenses.module.css";
 
@@ -78,6 +74,7 @@ function normalizeExpense(expense) {
 
     amount: Number(expense.amount) || 0,
 
+    fundingSource: expense.fundingSource ?? "",
     note: expense.note || "",
 
     spenderId: expense.spenderId ?? null,
@@ -101,143 +98,110 @@ function createEmptyExpenseForm(defaultCategoryId = "") {
     amount: "",
 
     note: "",
+    fundingSource: "",
   };
 }
 
+function initialFilters() {
+  const today = getTodayDateString();
+  return {
+    startDate: today.slice(0, 8) + "01",
+    endDate: today,
+    categoryId: "",
+    fundingSource: "",
+    spenderId: "",
+    createdById: "",
+    minAmount: "",
+    maxAmount: "",
+    keyword: "",
+    sortBy: "expenseDate",
+    sortDir: "desc",
+    page: 0,
+    size: 10,
+  };
+}
+
+function periodLabel({ startDate, endDate }) {
+  if (!startDate) return "Tất cả thời gian";
+  if (startDate === endDate) return formatExpenseDate(startDate);
+  return `${formatExpenseDate(startDate)} – ${formatExpenseDate(endDate)}`;
+}
+
 function Expenses() {
-  // =============================
-  // EXPENSE DATA
-  // =============================
-
-  const [expenses, setExpenses] = useState([]);
-
-  const [loading, setLoading] = useState(true);
-
+  const [filters, setFilters] = useState(initialFilters);
+  const [result, setResult] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [duplicateCode, setDuplicateCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  const [deletingId, setDeletingId] = useState(null);
-
-  // =============================
-  // CATEGORY DATA
-  // =============================
-
+  const [deleting, setDeleting] = useState(false);
+  const [categoryRevision, setCategoryRevision] = useState(0);
   const [categories, setCategories] = useState([]);
-
   const [categoriesLoading, setCategoriesLoading] = useState(true);
-
-  // =============================
-  // STAFF DATA (SPENDER DROPDOWN)
-  // =============================
-
   const [staffList, setStaffList] = useState([]);
-
   const [staffLoading, setStaffLoading] = useState(true);
-
-  // =============================
-  // FILTER
-  // =============================
-
-  const [selectedCategory, setSelectedCategory] = useState("all");
-
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // =============================
-  // MODAL
-  // =============================
-
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
-
   const [editingExpense, setEditingExpense] = useState(null);
-
-  const [expenseForm, setExpenseForm] = useState(() =>
-    createEmptyExpenseForm(),
-  );
-
+  const [expenseForm, setExpenseForm] = useState(createEmptyExpenseForm);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const { size, sortBy, sortDir } = filters;
+  const loading = result?.filters !== filters;
+  const data = result?.data;
+  const expenses = data?.content ?? [];
 
-  // =============================
-  // PAGINATION
-  // =============================
+  const changeFilters = (changes) => {
+    setFilters((current) => ({ ...current, page: 0, ...changes }));
+  };
 
-  const {
-    page,
-
-    size,
-
-    totalElements,
-
-    totalPages,
-
-    hasNext,
-
-    hasPrevious,
-
-    setPage,
-
-    updatePagination,
-  } = usePagination({
-    initialPage: 0,
-
-    initialSize: 10,
-  });
-
-  // =============================
-  // FETCH EXPENSE CATEGORIES
-  // =============================
-
-  const fetchCategories = useCallback(async () => {
-    try {
-      const response = await expenseCategoryService.getAll({
-        activeOnly: false,
-      });
-
-      setCategories(response.data || []);
-    } catch (error) {
-      console.error(error);
-
-      toast.error(
-        error.response?.data?.message ||
-          "Không thể tải danh sách danh mục chi phí.",
-      );
-    } finally {
-      setCategoriesLoading(false);
-    }
-  }, []);
+  const refresh = () => setFilters((current) => ({ ...current }));
 
   useEffect(() => {
-    let active = true;
-
-    const loadCategories = async () => {
+    const controller = new AbortController();
+    const load = async () => {
       try {
-        const response = await expenseCategoryService.getAll({
-          activeOnly: false,
-        });
+        const response = await expenseService.getAll(filters, controller.signal);
+        if (controller.signal.aborted) return;
 
-        if (active) {
-          setCategories(response.data || []);
+        const ledger = response.data;
+        const lastPage = Math.max(0, ledger.totalPages - 1);
+        if (filters.page > lastPage) {
+          setFilters({ ...filters, page: lastPage });
+          return;
         }
+        setResult({ filters, data: { ...ledger, content: ledger.content.map(normalizeExpense) } });
       } catch (error) {
-        console.error(error);
-
-        if (active) {
-          toast.error(
-            error.response?.data?.message ||
-              "Không thể tải danh sách danh mục chi phí.",
-          );
-        }
-      } finally {
-        if (active) {
-          setCategoriesLoading(false);
+        if (!controller.signal.aborted) {
+          setResult({ filters, error: error.response?.data?.message || "Không thể tải sổ chi." });
         }
       }
     };
-
-    loadCategories();
-
+    const timer = setTimeout(load, filters.keyword ? 250 : 0);
     return () => {
-      active = false;
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, []);
+  }, [filters]);
+
+  const handleSort = (field) => {
+    changeFilters({
+      sortBy: field,
+      sortDir: field === sortBy && sortDir === "desc" ? "asc" : "desc",
+    });
+  };
+
+  useEffect(() => {
+    let active = true;
+    expenseCategoryService.getAll({ activeOnly: false })
+      .then((response) => {
+        if (active) setCategories(response.data || []);
+      })
+      .catch((error) => {
+        if (active) toast.error(error.response?.data?.message || "Không thể tải hạng mục.");
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
+      });
+    return () => { active = false; };
+  }, [categoryRevision]);
 
   // =============================
   // FETCH STAFF FOR SPENDER SELECT
@@ -291,7 +255,7 @@ function Expenses() {
         if (active) {
           toast.error(
             error.response?.data?.message ||
-              "Không thể tải danh sách nhân viên.",
+            "Không thể tải danh sách nhân viên.",
           );
         }
       } finally {
@@ -308,209 +272,36 @@ function Expenses() {
     };
   }, []);
 
-  // =============================
-  // FETCH EXPENSES
-  // =============================
-
-  const fetchExpenses = useCallback(async () => {
-    try {
-      const response = await expenseService.getAll({
-        page,
-        size,
-      });
-
-      const pageData = response.data;
-
-      const normalizedExpenses = (pageData?.content || []).map(
-        normalizeExpense,
-      );
-
-      setExpenses(normalizedExpenses);
-
-      updatePagination(pageData);
-    } catch (error) {
-      console.error(error);
-
-      toast.error(
-        error.response?.data?.message || "Không thể tải danh sách khoản chi.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [page, size, updatePagination]);
-
-  useEffect(() => {
-    let active = true;
-
-    const loadExpenses = async () => {
-      try {
-        const response = await expenseService.getAll({
-          page,
-          size,
-        });
-
-        const pageData = response.data;
-
-        const normalizedExpenses = (pageData?.content || []).map(
-          normalizeExpense,
-        );
-
-        if (active) {
-          setExpenses(normalizedExpenses);
-
-          updatePagination(pageData);
-        }
-      } catch (error) {
-        console.error(error);
-
-        if (active) {
-          toast.error(
-            error.response?.data?.message ||
-              "Không thể tải danh sách khoản chi.",
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    loadExpenses();
-
-    return () => {
-      active = false;
-    };
-  }, [page, size, updatePagination]);
-
-  const handlePageChange = (nextPage) => {
-    if (nextPage === page) {
-      return;
-    }
-
-    setLoading(true);
-
-    setPage(nextPage);
+  const handleCategoriesChanged = () => {
+    setCategoryRevision((revision) => revision + 1);
+    refresh();
   };
-
-  // =============================
-  // CATEGORY CHANGED
-  // =============================
-
-  const handleCategoriesChanged = async () => {
-    await fetchCategories();
-
-    await fetchExpenses();
-  };
-
-  // =============================
-  // SUMMARY (CURRENT PAGE)
-  // =============================
-
-  const totalExpenses = useMemo(
-    () => expenses.reduce((total, expense) => total + expense.amount, 0),
-    [expenses],
-  );
-
-  // =============================
-  // FILTER OPTIONS
-  // =============================
-
-  const filterCategories = useMemo(() => {
-    const expenseCategoryIds = new Set(
-      expenses.map((expense) => String(expense.categoryId)),
-    );
-
-    const visibleCategories = categories.filter(
-      (category) =>
-        category.active ||
-        expenseCategoryIds.has(String(category.id)) ||
-        selectedCategory === String(category.id),
-    );
-
-    return [
-      {
-        id: "all",
-        label: "Tất Cả Khoản Chi",
-      },
-      ...visibleCategories.map((category) => ({
-        id: String(category.id),
-        label: category.active
-          ? category.name
-          : `${category.name} (Ngừng dùng)`,
-      })),
-    ];
-  }, [categories, expenses, selectedCategory]);
-
-  // =============================
-  // FILTER EXPENSES
-  // =============================
-
-  const filteredExpenses = useMemo(() => {
-    const keyword = searchQuery.trim().toLowerCase();
-
-    return expenses.filter((expense) => {
-      const matchesCategory =
-        selectedCategory === "all" ||
-        String(expense.categoryId) === selectedCategory;
-
-      const spenderText = (
-        expense.spenderName || "Khoản chi chung"
-      ).toLowerCase();
-
-      const matchesSearch =
-        !keyword ||
-        expense.categoryName.toLowerCase().includes(keyword) ||
-        spenderText.includes(keyword) ||
-        expense.note.toLowerCase().includes(keyword) ||
-        expense.displayDate.includes(keyword) ||
-        expense.expenseDate.includes(keyword) ||
-        expense.code.toLowerCase().includes(keyword) ||
-        String(expense.id).includes(keyword);
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [expenses, searchQuery, selectedCategory]);
-
-  // =============================
-  // OPEN ADD
-  // =============================
 
   const handleOpenAdd = () => {
-    const firstActiveCategory = categories.find((category) => category.active);
-
+    const category = categories.find((item) => item.active && String(item.id) === filters.categoryId)
+      ?? categories.find((item) => item.active);
     setEditingExpense(null);
-
-    setExpenseForm(createEmptyExpenseForm(firstActiveCategory?.id || ""));
-
+    setDuplicateCode("");
+    setExpenseForm(createEmptyExpenseForm(category?.id));
     setIsExpenseModalOpen(true);
   };
 
-  // =============================
-  // OPEN EDIT
-  // =============================
-
-  const handleOpenEdit = (expense) => {
-    setEditingExpense(expense);
-
+  const openForm = (expense, duplicate = false) => {
+    const validCategory = categories.some((item) => item.id === expense.categoryId && item.active);
+    const validStaff = staffList.some((person) => person.id === expense.spenderId &&
+      (!person.status || person.status === "ACTIVE"));
+    setEditingExpense(duplicate ? null : expense);
+    setDuplicateCode(duplicate ? expense.code : "");
     setExpenseForm({
-      expenseDate: expense.expenseDate || getTodayDateString(),
-
-      categoryId: expense.categoryId ? String(expense.categoryId) : "",
-
-      spenderId: expense.spenderId ? String(expense.spenderId) : "",
-
-      amount: expense.amount ?? "",
-
-      note: expense.note || "",
+      expenseDate: duplicate ? getTodayDateString() : expense.expenseDate,
+      categoryId: duplicate && !validCategory ? "" : String(expense.categoryId),
+      spenderId: duplicate && !validStaff ? "" : String(expense.spenderId ?? ""),
+      amount: expense.amount,
+      note: expense.note,
+      fundingSource: expense.fundingSource,
     });
-
     setIsExpenseModalOpen(true);
   };
-
-  // =============================
-  // CLOSE MODAL
-  // =============================
 
   const handleCloseModal = () => {
     if (submitting) {
@@ -530,6 +321,7 @@ function Expenses() {
 
   const handleSave = async (event) => {
     event.preventDefault();
+    if (submitting) return;
 
     const categoryId = Number(expenseForm.categoryId);
 
@@ -567,6 +359,7 @@ function Expenses() {
       amount,
 
       note: note || null,
+      fundingSource: expenseForm.fundingSource || null,
 
       spenderId,
     };
@@ -593,136 +386,119 @@ function Expenses() {
 
       setExpenseForm(createEmptyExpenseForm());
 
-      if (!editingExpense && page !== 0) {
-        handlePageChange(0);
-      } else {
-        await fetchExpenses();
-      }
+      if (editingExpense) refresh();
+      else changeFilters({});
     } catch (error) {
       console.error(error);
 
       toast.error(
         error.response?.data?.message ||
-          (editingExpense
-            ? "Không thể cập nhật khoản chi."
-            : "Không thể thêm khoản chi."),
+        (editingExpense
+          ? "Không thể cập nhật khoản chi."
+          : "Không thể thêm khoản chi."),
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-  // =============================
-  // DELETE
-  // =============================
-
-  const handleDelete = async (expense) => {
-    const confirmed = window.confirm(
-      `Xác nhận xóa khoản chi [${expense.code} - ${expense.categoryName}]?`,
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
+  const handleDelete = async () => {
+    if (deleting) return;
     try {
-      setDeletingId(expense.id);
-
-      const response = await expenseService.remove(expense.id);
-
-      toast.success(response.message || "Xóa khoản chi thành công!");
-
-      if (expenses.length === 1 && page > 0) {
-        handlePageChange(page - 1);
-      } else {
-        await fetchExpenses();
-      }
+      setDeleting(true);
+      const response = await expenseService.remove(dialog.expense.id);
+      toast.success(response.message || "Đã xóa khoản chi.");
+      setDialog(null);
+      refresh();
     } catch (error) {
-      console.error(error);
-
-      toast.error(
-        error.response?.data?.message || "Không thể xóa khoản chi.",
-      );
+      toast.error(error.response?.data?.message || "Không thể xóa khoản chi.");
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   };
 
   return (
     <div className={styles.page}>
-      <AdminPageHeader title="Quản Lý Chi Phí Hoạt Động (Expenses)" />
-
-      <ExpenseSummary
-        totalRevenue={EXPENSE_TOTAL_REVENUE}
-        totalExpenses={totalExpenses}
-        expenseCount={totalElements}
-      />
-
-      <section className={styles.ledger}>
-        <div className={styles.ledgerHeader}>
-          <div>
-            <h2>Sổ Sách Quản Lý Khoản Chi</h2>
-
-            <p>
-              Theo dõi chi tiết chi phí nhập hàng, điện nước, lương nhân viên &
-              bảo trì
-            </p>
-          </div>
-
-          <div className={styles.headerActions}>
-            <ManageExpenseCategoriesButton
-              onClick={() => setIsCategoryModalOpen(true)}
-            />
-
-            <AddButton onClick={handleOpenAdd}>Thêm Khoản Chi</AddButton>
-          </div>
-        </div>
-
-        <ExpenseFilters
-          categories={filterCategories}
-          selectedCategory={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+      {data && (
+        <ExpenseSummary
+          summary={data.summary}
+          breakdown={data.breakdown}
+          period={periodLabel(data)}
         />
-
-        <div className={styles.result}>
-          {loading ? (
-            <span>Đang tải danh sách khoản chi...</span>
-          ) : (
-            <span>
-              Hiển thị <strong>{filteredExpenses.length}</strong>
-              {" trên trang này • Tổng "}
-              <strong>{totalElements}</strong>
-              {" khoản chi"}
-            </span>
-          )}
+      )}
+      <header className={styles.ledgerHeader}>
+        <h2>Sổ chi phí</h2>
+        <div className={styles.headerActions}>
+          <ManageExpenseCategoriesButton onClick={() => setIsCategoryModalOpen(true)} />
+          <AddButton onClick={handleOpenAdd}>Thêm khoản chi</AddButton>
         </div>
+      </header>
 
-        {loading ? (
-          <div className={styles.loadingState}>
-            Đang tải danh sách khoản chi...
-          </div>
-        ) : (
-          <ExpenseTable
-            expenses={filteredExpenses}
-            deletingId={deletingId}
-            onEdit={handleOpenEdit}
-            onDelete={handleDelete}
-          />
-        )}
-
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          hasNext={hasNext}
-          hasPrevious={hasPrevious}
-          onPageChange={handlePageChange}
+      <section className={styles.filterPanel} aria-label="Bộ lọc khoản chi">
+        <ExpenseFilters
+          filters={filters}
+          categories={categories}
+          staff={staffList}
+          onChange={changeFilters}
+          onReset={() => setFilters({ ...initialFilters(), size })}
         />
       </section>
 
+      <section className={styles.ledger} aria-label="Danh sách khoản chi">
+        {loading && !data && <div className={styles.loadingState}>Đang tải sổ chi...</div>}
+        {result?.error && (
+          <div role="alert" className={styles.loadingState}>
+            {result.error} <button onClick={refresh}>Thử lại</button>
+          </div>
+        )}
+        {data && (
+          <>
+            <h3>{data.totalElements} khoản chi</h3>
+            <div aria-busy={loading} inert={loading}>
+              <ExpenseTable
+                expenses={expenses}
+                sortBy={sortBy}
+                sortDir={sortDir}
+                onSort={handleSort}
+                onView={(expense) => setDialog({ type: "view", expense })}
+                duplicateDisabled={staffLoading || categoriesLoading}
+                onEdit={(expense) => openForm(expense)}
+                onDuplicate={(expense) => openForm(expense, true)}
+                onDelete={(expense) => setDialog({ type: "delete", expense })}
+              />
+            </div>
+          </>
+        )}
+      </section>
+
+      {data && (
+        <div className={styles.paginationPanel}>
+          <PaginationFooter
+            page={data.page}
+            size={size}
+            totalElements={data.totalElements}
+            totalPages={data.totalPages}
+            itemLabel="khoản chi"
+            loading={loading}
+            onPageChange={(nextPage) => changeFilters({ page: nextPage })}
+            onPageSizeChange={(nextSize) => changeFilters({ size: nextSize })}
+          />
+        </div>
+      )}
+
+      {dialog && (
+        <ExpenseDialog
+          {...dialog}
+          staff={staffList}
+          deleting={deleting}
+          onClose={() => setDialog(null)}
+          onDelete={handleDelete}
+        />
+      )}
+
       <ExpenseFormModal
         open={isExpenseModalOpen}
+        duplicateCode={duplicateCode}
         editingExpense={editingExpense}
         form={expenseForm}
         categories={categories}

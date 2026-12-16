@@ -1,5 +1,3 @@
-import AdminPageHeader from "../../../features/admin/components/common/AdminPageHeader/AdminPageHeader";
-
 import RestaurantSummary from "../../../features/admin/components/restaurant/RestaurantSummary/RestaurantSummary";
 
 import RestaurantSettingPanel from "../../../features/admin/components/restaurant/RestaurantSettingPanel/RestaurantSettingPanel";
@@ -17,7 +15,6 @@ function RestaurantManagement() {
 
   return (
     <div className={styles.page}>
-      <AdminPageHeader title="Quản Lý Nhà Hàng" showActions={false} />
 
       <RestaurantSummary
         restaurantSetting={restaurant.restaurantSetting}

@@ -7,14 +7,11 @@ const expenseService = {
   // GET ALL + PAGINATION
   // =========================
 
-  async getAll({ page = 0, size = 10 } = {}) {
-    const response = await api.get(EXPENSE_URL, {
-      params: {
-        page,
-        size,
-      },
-    });
-
+  async getAll(filters = {}, signal) {
+    const params = Object.fromEntries(
+      Object.entries(filters).filter(([, value]) => value !== "" && value != null),
+    );
+    const response = await api.get(EXPENSE_URL, { params, signal });
     return response.data;
   },
 
