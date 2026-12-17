@@ -2,6 +2,7 @@ import {
   Grid3X3,
   LayoutDashboard,
   Receipt,
+  ReceiptText,
   ShoppingBag,
   Store,
   Users,
@@ -26,6 +27,12 @@ export const ADMIN_NAVIGATION = [
     label: "Quản Lý Đơn Hàng",
     path: "/admin/orders",
     icon: ShoppingBag,
+  },
+
+  {
+    label: "Quản Lý Hóa Đơn",
+    path: "/admin/receipts",
+    icon: ReceiptText,
   },
 
   {

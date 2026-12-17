@@ -1,0 +1,123 @@
+.page {
+  width: 100%;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 16px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+
+  gap: 16px;
+
+  padding: 14px;
+  min-width: 0;
+
+  background: var(--color-surface);
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+
+  box-shadow: var(--shadow-xs);
+}
+
+.panelHeader h2 {
+  font-size: 17px;
+  font-weight: var(--font-weight-bold);
+}
+
+.resultInfo {
+  padding-inline: 4px;
+  font-size: 12px;
+}
+
+.panelHeader,
+.link,
+.totals .panel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panelHeader {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 14px;
+}
+
+.totals .panel {
+  flex-direction: row;
+  justify-content: space-between;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  padding: 18px;
+}
+
+.totals strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 19px;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.totals .panel:first-child {
+  background: #eef2ff;
+}
+
+.totals svg,
+.totals .panel:first-child strong,
+.link {
+  color: var(--color-primary);
+}
+
+.link {
+  display: inline-flex;
+  font-weight: var(--font-weight-bold);
+  font-size: inherit;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.panelHeader p {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.badge {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 5px 9px;
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  border-radius: 20px;
+  color: #b42318;
+  background: #fef3f2;
+}
+
+.badge[data-status="SUCCESS"] {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.badge[data-status="PENDING"] {
+  color: #92400e;
+  background: #fffbeb;
+}
+
+.badge[data-status="CANCELLED"],
+.badge[data-status="EXPIRED"] {
+  color: #475569;
+  background: #f1f5f9;
+}

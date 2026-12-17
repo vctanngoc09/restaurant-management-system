@@ -8,29 +8,34 @@ const ADMIN_ORDER_URL = "/api/admin/orders";
 
 const CASHIER_ORDER_URL = "/api/cashier/orders";
 
+const RECEIPTS_URL = "/api/admin/receipts";
+
+function listParams(page, size, filters) {
+  const params = { page, size };
+  for (const [key, value] of Object.entries(filters)) {
+    const normalized = typeof value === "string" ? value.trim() : value;
+    if (normalized != null && normalized !== "") params[key] = normalized;
+  }
+  return params;
+}
+
 const adminOrderService = {
+  async getTransactions({ page = 0, size = 10, ...filters } = {}) {
+    const response = await api.get(RECEIPTS_URL, { params: listParams(page, size, filters) });
+    return response.data;
+  },
+
+  async getPaidReceipt(paymentId) {
+    const response = await api.get(`${RECEIPTS_URL}/${paymentId}`);
+    return response.data;
+  },
+
   // ==================================================
   // GET ALL + FILTER + PAGINATION
   // ==================================================
 
-  async getAll({ page = 0, size = 8, keyword, status, orderType } = {}) {
-    const params = {
-      page,
-      size,
-    };
-
-    if (keyword?.trim()) {
-      params.keyword = keyword.trim();
-    }
-
-    if (status) {
-      params.status = status;
-    }
-
-    if (orderType) {
-      params.orderType = orderType;
-    }
-
+  async getAll({ page = 0, size = 10, ...filters } = {}) {
+    const params = listParams(page, size, filters);
     const response = await api.get(ADMIN_ORDER_URL, {
       params,
     });

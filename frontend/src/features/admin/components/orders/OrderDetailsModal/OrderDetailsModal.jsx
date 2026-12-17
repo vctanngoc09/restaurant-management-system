@@ -318,6 +318,10 @@ function OrderDetailsModal({ order, onClose, onPrint }) {
             </div>
 
             <div className={styles.paymentGrid}>
+              <div>
+                <span>Thu ngân</span>
+                <strong>{order.cashierName}</strong>
+              </div>
               {order.paymentMethod && (
                 <div>
                   <span>Phương thức</span>
@@ -393,14 +397,12 @@ function OrderDetailsModal({ order, onClose, onPrint }) {
             Đóng
           </button>
 
-          <button
-            type="button"
-            className={styles.printButton}
-            onClick={() => onPrint(order)}
-          >
-            <Printer size={16} />
-            In Hóa Đơn
-          </button>
+          {order.isPaid && (
+            <button type="button" className={styles.printButton} onClick={() => onPrint(order)}>
+              <Printer size={16} />
+              In Hóa Đơn
+            </button>
+          )}
         </footer>
       </div>
     </div>

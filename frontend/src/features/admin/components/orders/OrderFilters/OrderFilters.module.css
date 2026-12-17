@@ -1,50 +1,92 @@
-.filters {
+.filters,
+.extra,
+.extra label {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.row,
+.time,
+.action {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-
   gap: 8px;
+}
 
+.row {
   flex-wrap: wrap;
+  min-width: 0;
 }
 
-.searchInput {
-  width: 240px;
+.row .search {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 38px;
 }
 
+.row select {
+  flex: 1 1 125px;
+  max-width: 185px;
+}
 
-.filters select {
-  height: 36px;
-
-  padding: 0 12px;
-
+.filters select,
+.action,
+.time,
+.extra input {
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
   color: var(--color-text-secondary);
-
   background: var(--color-background-soft);
-
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  font-size: 11px;
+}
 
-  font-size: 10px;
+.time input {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+}
+
+.action {
+  background: var(--color-surface);
   font-weight: var(--font-weight-semibold);
-
-  cursor: pointer;
 }
 
-.filters select:focus {
-  border-color: var(--color-primary);
+.action:hover,
+.action[aria-expanded="true"] {
+  color: var(--color-primary);
+  border-color: currentColor;
 }
 
-@media (max-width: 700px) {
-  .filters {
-    width: 100%;
+.extra {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-light);
+}
 
-    align-items: stretch;
-    flex-direction: column;
-  }
+.extra label {
+  gap: 5px;
+  font-weight: var(--font-weight-semibold);
+}
 
-  .searchInput,
-  .filters select {
-    width: 100%;
+.filters p {
+  font-size: 10px;
+}
+
+.filters [role="alert"] {
+  color: var(--color-danger);
+}
+
+@media (max-width: 640px) {
+  .row .search,
+  .row select {
+    flex-basis: 100%;
+    max-width: none;
   }
 }

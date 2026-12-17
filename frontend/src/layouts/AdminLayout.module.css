@@ -20,6 +20,16 @@
   overflow-x: hidden;
 }
 
+@media (width > 720px) {
+  .adminLayout {
+    min-height: 0;
+  }
+
+  .adminContent {
+    overflow-y: auto;
+  }
+}
+
 @media (max-width: 900px) {
   .adminContent {
     padding: 22px;

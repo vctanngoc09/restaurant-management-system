@@ -17,6 +17,7 @@ import Login from "../pages/auth/Login/Login";
 import AdminDashboard from "../pages/admin/AdminDashboard/AdminDashboard";
 import Expenses from "../pages/admin/Expenses/Expenses";
 import Orders from "../pages/admin/Orders/Orders";
+import Receipts from "../pages/admin/Receipts/Receipts";
 import Menu from "../pages/admin/Menu/Menu";
 import Staff from "../pages/admin/Staff/Staff";
 import Tables from "../pages/admin/Tables/Tables";
@@ -71,6 +72,7 @@ function AppRoutes() {
               <Route path="expenses" element={<Expenses />} />
 
               <Route path="orders" element={<Orders />} />
+              <Route path="receipts" element={<Receipts />} />
 
               <Route path="menu" element={<Menu />} />
 

@@ -13,3 +13,18 @@
 
   min-width: 0;
 }
+
+@media (width > 720px) {
+  .layout:has(> .content > [data-admin-layout]) {
+    height: 100dvh;
+  }
+
+  .layout:has(> .content > [data-admin-layout]) > header {
+    flex-shrink: 0;
+  }
+
+  .content:has(> [data-admin-layout]) {
+    display: flex;
+    min-height: 0;
+  }
+}

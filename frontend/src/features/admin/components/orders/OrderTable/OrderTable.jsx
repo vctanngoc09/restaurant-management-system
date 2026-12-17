@@ -42,11 +42,15 @@ function OrderTable({ orders, onView, onPrint, onCancel }) {
 
             <th>Loại / Bàn</th>
 
-            <th>Thời Gian</th>
+            <th>Tạo đơn</th>
 
             <th>Phục Vụ</th>
 
-            <th>Tổng Tiền</th>
+            <th>Thu ngân</th>
+
+            <th>Tổng tiền</th>
+
+            <th>Thanh toán</th>
 
             <th>Trạng Thái</th>
 
@@ -57,13 +61,14 @@ function OrderTable({ orders, onView, onPrint, onCancel }) {
         <tbody>
           {orders.length === 0 ? (
             <tr>
-              <td colSpan={7} className={styles.empty}>
+              <td colSpan={9} className={styles.empty}>
                 Không tìm thấy đơn hàng nào khớp điều kiện.
               </td>
             </tr>
           ) : (
             orders.map((order) => {
               const canCancel =
+                !order.isPaid &&
                 order.status !== ORDER_STATUS.CANCELLED &&
                 order.status !== ORDER_STATUS.COMPLETED;
 
@@ -88,8 +93,20 @@ function OrderTable({ orders, onView, onPrint, onCancel }) {
 
                   <td className={styles.waiter}>{order.waiterName}</td>
 
+                  <td>{order.cashierName}</td>
+
                   <td className={styles.amount}>
                     {formatCurrency(order.totalAmount)}
+                    <span className={styles.orderMeta}>{order.isPaid ? "Thực thu" : "Tổng đơn"}</span>
+                  </td>
+
+                  <td>
+                    {order.isPaid ? (
+                      <>
+                        {order.paymentMethod === "CASH" ? "Tiền mặt" : "VietQR"}
+                        <span className={styles.orderMeta}>{order.paidTime}</span>
+                      </>
+                    ) : order.status === ORDER_STATUS.CANCELLED ? "—" : "Chưa thanh toán"}
                   </td>
 
                   <td>
@@ -107,14 +124,16 @@ function OrderTable({ orders, onView, onPrint, onCancel }) {
                           onClick={() => onView(order)}
                       />
 
-                      <button
+                      {order.isPaid && (
+                        <button
                           type="button"
                           title="In hóa đơn"
                           className={styles.normalButton}
                           onClick={() => onPrint(order)}
                       >
-                        <Printer size={15} />
-                      </button>
+                          <Printer size={15} />
+                        </button>
+                      )}
 
                       {canCancel && (
                           <button

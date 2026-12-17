@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { toast } from "react-toastify";
 
-import Pagination from "../../../components/common/Pagination/Pagination";
+import PaginationFooter from "../../../components/common/Pagination/PaginationFooter";
 
 import OrderFilters from "../../../features/admin/components/orders/OrderFilters/OrderFilters";
 
@@ -24,6 +24,7 @@ import ReceiptPrintModal from "../../../features/cashier/components/modals/Recei
 
 import CancelOrderModal from "../../../features/admin/components/orders/CancelOrderModal/CancelOrderModal";
 
+import { useStaffOptions } from "../../../features/admin/hooks/useFilterOptions";
 import styles from "./Orders.module.css";
 
 // ==================================================
@@ -240,7 +241,7 @@ function normalizeOrder(order, receipt = null) {
 
   const vatAmount = Number(receipt?.vatAmount ?? 0);
 
-  const totalAmount = Number(receipt?.totalAmount ?? order.totalPrice ?? 0);
+  const totalAmount = Number(receipt?.totalAmount ?? order.paidAmount ?? order.totalPrice ?? 0);
 
   const parsedNote = parseOrderNote(order.note);
 
@@ -307,9 +308,12 @@ function normalizeOrder(order, receipt = null) {
 
     totalAmount,
 
-    paymentMethod: receipt?.paymentMethod || null,
+    cashierName: receipt?.cashierName || order.cashierName || "—",
+    isPaid: Boolean(receipt || order.paidAmount != null),
+    paymentMethod: receipt?.paymentMethod || order.paymentMethod || null,
 
-    paidAt: receipt?.paidAt || null,
+    paidAt: receipt?.paidAt || order.paidAt || null,
+    paidTime: formatDateTime(receipt?.paidAt || order.paidAt),
 
     receiptCode: receipt?.receiptCode || null,
   };
@@ -341,26 +345,31 @@ const ADMIN_ORDER_REALTIME_EVENTS = new Set([
 // COMPONENT
 // ==================================================
 
-function Orders() {
+const initialFilters = {
+  keyword: "", status: "all", orderType: "all",
+  startDate: "", endDate: "", startTime: "", endTime: "",
+  staffId: "", cashierId: "", categoryId: "", productId: "", minAmount: "", maxAmount: "",
+};
+
+export default function Orders() {
+  const staff = useStaffOptions();
   // ==================================================
   // DATA
   // ==================================================
 
   const [orders, setOrders] = useState([]);
 
-  const [loading, setLoading] = useState(true);
+  const [loadedQuery, setLoadedQuery] = useState(null);
 
   // ==================================================
   // FILTER
   // ==================================================
 
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-
-  const [statusFilter, setStatusFilter] = useState("all");
-
-  const [typeFilter, setTypeFilter] = useState("all");
+  const [filters, setFilters] = useState(initialFilters);
+  const [applied, setApplied] = useState(initialFilters);
+  const requestId = useRef(0);
+  const invalidAmount = filters.minAmount !== "" && filters.maxAmount !== "" &&
+    Number(filters.minAmount) > Number(filters.maxAmount);
 
   // ==================================================
   // MODAL
@@ -387,9 +396,7 @@ function Orders() {
 
     totalPages,
 
-    hasNext,
-
-    hasPrevious,
+    changeSize,
 
     setPage,
 
@@ -399,53 +406,37 @@ function Orders() {
   } = usePagination({
     initialPage: 0,
 
-    initialSize: 8,
+    initialSize: 10,
   });
 
   // ==================================================
-  // SEARCH DEBOUNCE
+  // Debounce typing and reset pagination together with the new query.
   // ==================================================
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setDebouncedSearch(searchQuery.trim());
-
+    if (invalidAmount || filters === applied) return;
+    const timer = window.setTimeout(() => {
+      setApplied(filters);
       resetPage();
-    }, 350);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [searchQuery, resetPage]);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [filters, applied, invalidAmount, resetPage]);
 
   // ==================================================
   // FETCH ORDERS
   // ==================================================
 
+  const loading = loadedQuery?.filters !== applied || loadedQuery?.page !== page || loadedQuery?.size !== size;
   const fetchOrders = useCallback(
-    async ({ showLoading = false } = {}) => {
+    async () => {
+      const id = ++requestId.current;
       try {
-        if (showLoading) {
-          setLoading(true);
-        }
-
-        const backendStatus =
-          statusFilter === "all" ? undefined : STATUS_TO_BACKEND[statusFilter];
-
-        const backendType =
-          typeFilter === "all" ? undefined : TYPE_TO_BACKEND[typeFilter];
-
         const response = await adminOrderService.getAll({
-          page,
-
-          size,
-
-          keyword: debouncedSearch,
-
-          status: backendStatus,
-
-          orderType: backendType,
+          ...applied, page, size,
+          status: STATUS_TO_BACKEND[applied.status],
+          orderType: TYPE_TO_BACKEND[applied.orderType],
         });
+        if (id !== requestId.current) return;
 
         const pageData = response.data;
 
@@ -457,18 +448,21 @@ function Orders() {
 
         updatePagination(pageData);
       } catch (error) {
+        if (id !== requestId.current) return;
+        setOrders([]);
+        updatePagination({});
         console.error(error);
 
         toast.error(
           error.response?.data?.message || "Không thể tải danh sách đơn hàng.",
         );
       } finally {
-        if (showLoading) {
-          setLoading(false);
+        if (id === requestId.current) {
+          setLoadedQuery({ filters: applied, page, size });
         }
       }
     },
-    [page, size, debouncedSearch, statusFilter, typeFilter, updatePagination],
+    [page, size, applied, updatePagination],
   );
 
   // ==================================================
@@ -476,26 +470,12 @@ function Orders() {
   // ==================================================
 
   useEffect(() => {
-    fetchOrders({
-      showLoading: true,
-    });
+    const timer = window.setTimeout(fetchOrders, 0);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
   }, [fetchOrders]);
-
-  // ==================================================
-  // FILTER HANDLERS
-  // ==================================================
-
-  const handleStatusChange = (value) => {
-    setStatusFilter(value);
-
-    resetPage();
-  };
-
-  const handleTypeChange = (value) => {
-    setTypeFilter(value);
-
-    resetPage();
-  };
 
   // ==================================================
   // DETAILS
@@ -509,30 +489,9 @@ function Orders() {
 
       let receipt = null;
 
-      /*
-       * Payment có thể đã SUCCESS nhưng order
-       * TAKE_AWAY / DELIVERY chưa COMPLETED.
-       *
-       * Vì vậy thử lấy receipt cho mọi loại order.
-       */
-
-      try {
-        const receiptResponse = await adminOrderService.getReceipt(
-          order.backendId,
-        );
-
+      if (order.isPaid) {
+        const receiptResponse = await adminOrderService.getReceipt(order.backendId);
         receipt = receiptResponse.data;
-      } catch (receiptError) {
-        /*
-         * 404 ở đây chỉ có nghĩa:
-         * order chưa thanh toán.
-         *
-         * Không cần báo lỗi cho user.
-         */
-
-        if (receiptError.response?.status !== 404) {
-          console.error(receiptError);
-        }
       }
 
       setSelectedOrder(normalizeOrder(detail, receipt));
@@ -573,9 +532,6 @@ function Orders() {
   // ==================================================
   // CANCEL
   //
-  // Không còn fake setState nữa.
-  //
-  // Backend hiện chưa có nghiệp vụ cancel order.
   // ==================================================
 
   const handleCancelOrder = (order) => {
@@ -617,9 +573,7 @@ function Orders() {
 
       // Refresh ngay.
       // Không phụ thuộc WebSocket.
-      await fetchOrders({
-        showLoading: false,
-      });
+      await fetchOrders();
     } catch (error) {
       console.error("CANCEL ORDER ERROR:", error);
 
@@ -656,9 +610,7 @@ function Orders() {
       }
 
       realtimeRefreshTimerRef.current = window.setTimeout(() => {
-        fetchOrders({
-          showLoading: false,
-        });
+        fetchOrders();
       }, 150);
     },
     [fetchOrders],
@@ -672,7 +624,7 @@ function Orders() {
         window.clearTimeout(realtimeRefreshTimerRef.current);
       }
     };
-  }, []);
+  }, [fetchOrders]);
 
   // ==================================================
   // RENDER
@@ -680,54 +632,41 @@ function Orders() {
 
   return (
     <div className={styles.page}>
+      <header className={styles.panelHeader}><h2>Quản lý đơn hàng</h2></header>
+      <section className={styles.panel} aria-label="Bộ lọc đơn hàng">
+        <OrderFilters
+          staff={staff}
+          filters={filters}
+          onChange={(changes) => setFilters((prev) => ({ ...prev, ...changes }))}
+          onReset={() => setFilters(initialFilters)}
+          invalidAmount={invalidAmount}
+        />
+      </section>
 
-      <section className={styles.panel}>
-        <div className={styles.panelHeader}>
-          <div>
-            <h2>Quản Lý Tất Cả Đơn Hàng</h2>
-
-            <p>Tra cứu và theo dõi đơn hàng theo thời gian thực</p>
-          </div>
-
-          <OrderFilters
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            statusFilter={statusFilter}
-            onStatusChange={handleStatusChange}
-            typeFilter={typeFilter}
-            onTypeChange={handleTypeChange}
-          />
-        </div>
-
-        <div className={styles.resultInfo}>
-          <span>
-            {loading ? (
-              "Đang tải danh sách đơn hàng..."
-            ) : (
-              <>
-                Hiển thị <strong>{orders.length}</strong>
-                {" / "}
-                {totalElements} đơn hàng
-              </>
-            )}
-          </span>
-        </div>
-
+      <section className={styles.panel} aria-busy={loading}>
+        <strong className={styles.resultInfo}>
+          {loading ? "Đang tải đơn hàng…" : `${totalElements} đơn hàng`}
+        </strong>
         <OrderTable
           orders={orders}
           onView={handleViewOrder}
           onPrint={handlePrintOrder}
           onCancel={handleCancelOrder}
         />
-
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          hasNext={hasNext}
-          hasPrevious={hasPrevious}
-          onPageChange={setPage}
-        />
       </section>
+
+      <div className={styles.panel}>
+        <PaginationFooter
+          page={page}
+          size={size}
+          totalElements={totalElements}
+          totalPages={totalPages}
+          itemLabel="đơn hàng"
+          loading={loading}
+          onPageChange={setPage}
+          onPageSizeChange={changeSize}
+        />
+      </div>
 
       <OrderDetailsModal
         order={selectedOrder}
@@ -757,5 +696,3 @@ function Orders() {
     </div>
   );
 }
-
-export default Orders;
