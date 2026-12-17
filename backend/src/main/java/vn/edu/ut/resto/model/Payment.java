@@ -261,6 +261,18 @@ public class Payment {
     @Column(nullable = false, length = 100)
     private String cashierName;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cashier_id")
+    private User cashier;
+
+    public User getCashier() {
+        return cashier;
+    }
+
+    public void setCashier(User cashier) {
+        this.cashier = cashier;
+    }
+
 
     public Payment() {
     }

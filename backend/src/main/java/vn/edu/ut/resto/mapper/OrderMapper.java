@@ -9,6 +9,7 @@ import vn.edu.ut.resto.dto.response.OrderResponse;
 
 import vn.edu.ut.resto.dto.response.ShippingDetailResponse;
 import vn.edu.ut.resto.model.Order;
+import vn.edu.ut.resto.model.Payment;
 import vn.edu.ut.resto.model.OrderItem;
 import vn.edu.ut.resto.model.ShippingDetail;
 
@@ -68,6 +69,18 @@ public class OrderMapper {
         }
 
 
+        return response;
+    }
+
+    public OrderResponse toAdminSummary(Order order, Payment payment) {
+        OrderResponse response = toSummaryResponse(order);
+        if (payment != null) {
+            response.setCashierId(payment.getCashier() == null ? null : payment.getCashier().getId());
+            response.setCashierName(payment.getCashierName());
+            response.setPaidAmount(payment.getAmount());
+            response.setPaidAt(payment.getPaidAt());
+            response.setPaymentMethod(payment.getPaymentMethod());
+        }
         return response;
     }
 

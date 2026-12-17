@@ -5,12 +5,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.ut.resto.dto.request.AddOrderItemsRequest;
+import vn.edu.ut.resto.dto.request.AdminOrderFilter;
+import vn.edu.ut.resto.dto.response.OrderResponse;
 import vn.edu.ut.resto.dto.request.CreateOrderRequest;
 import vn.edu.ut.resto.dto.request.OrderItemRequest;
 import vn.edu.ut.resto.dto.request.ShippingDetailRequest;
@@ -2016,62 +2017,28 @@ public class OrderServiceImpl
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Order> getAdminOrders(
-            int page,
-            int size,
-            String keyword,
-            EOrderStatus status,
-            EOrderType orderType
-    ) {
+    public Page<OrderResponse> getAdminOrders(int page, int size, AdminOrderFilter filter) {
+        if (filter.getStartDate() != null && filter.getEndDate() != null
+                && filter.getStartDate().isAfter(filter.getEndDate())) {
+            throw new InvalidOperationException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+        }
+        if ((filter.getMinAmount() != null && filter.getMinAmount().signum() < 0)
+                || (filter.getMaxAmount() != null && filter.getMaxAmount().signum() < 0)
+                || (filter.getMinAmount() != null && filter.getMaxAmount() != null
+                && filter.getMinAmount().compareTo(filter.getMaxAmount()) > 0)) {
+            throw new InvalidOperationException("Khoảng tiền không hợp lệ.");
+        }
 
-        int safePage =
-                Math.max(
-                        page,
-                        0
-                );
-
-
-        int safeSize =
-                Math.min(
-                        Math.max(
-                                size,
-                                1
-                        ),
-                        100
-                );
-
-
-        String normalizedKeyword =
-                normalizeSearchKeyword(
-                        keyword
-                );
-
-
-        Long orderId =
-                parseOrderIdKeyword(
-                        normalizedKeyword
-                );
-
-
-        Pageable pageable =
-                PageRequest.of(
-                        safePage,
-                        safeSize,
-
-                        Sort.by(
-                                Sort.Direction.DESC,
-                                "createdAt"
-                        )
-                );
-
-
-        return orderRepository
-                .findAdminOrders(
-                        normalizedKeyword,
-                        orderId,
-                        status,
-                        orderType,
-                        pageable
-                );
+        String keyword = normalizeSearchKeyword(filter.getKeyword());
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
+        return orderRepository.findAdminOrders(
+                keyword, parseOrderIdKeyword(keyword), filter.getStatus(), filter.getOrderType(),
+                filter.getCategoryId(), filter.getProductId(), filter.getStaffId(), filter.getCashierId(),
+                filter.getStartDate() == null ? null : filter.getStartDate().atStartOfDay(),
+                filter.getEndDate() == null ? null : filter.getEndDate().plusDays(1).atStartOfDay(),
+                filter.getStartTime() == null ? 0 : filter.getStartTime().toSecondOfDay() / 60,
+                filter.getEndTime() == null ? 1439 : filter.getEndTime().toSecondOfDay() / 60,
+                filter.getMinAmount(), filter.getMaxAmount(), pageable
+        ).map(row -> orderMapper.toAdminSummary(row.getOrderEntity(), row.getPayment()));
     }
 }

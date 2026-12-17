@@ -13,6 +13,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import vn.edu.ut.resto.model.Order;
+import vn.edu.ut.resto.model.Payment;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import vn.edu.ut.resto.model.enums.EOrderStatus;
 import vn.edu.ut.resto.model.enums.EOrderType;
@@ -141,64 +144,70 @@ public interface OrderRepository
 // ADMIN - ALL ORDERS + FILTER + PAGINATION
 // ==================================================
 
-    @EntityGraph(
-            attributePaths = {
-                    "table",
-                    "user",
-                    "shippingDetail"
-            }
-    )
-    @Query("""
-        SELECT o
+    interface AdminOrderRow {
+        Order getOrderEntity();
+        Payment getPayment();
+    }
+
+    String ADMIN_ORDER_QUERY = """
         FROM Order o
         LEFT JOIN o.table t
         LEFT JOIN o.user u
         LEFT JOIN o.shippingDetail s
-        WHERE
-            (:status IS NULL OR o.status = :status)
-            AND
-            (:orderType IS NULL OR o.orderType = :orderType)
-            AND
-            (
-                :keyword = ''
+        LEFT JOIN o.payments p ON p.paymentStatus = vn.edu.ut.resto.model.enums.EPaymentStatus.SUCCESS
+        WHERE (p.id IS NULL OR p.id = (
+            SELECT MAX(p2.id) FROM Payment p2
+            WHERE p2.order = o AND p2.paymentStatus = vn.edu.ut.resto.model.enums.EPaymentStatus.SUCCESS
+        ))
+        AND (:status IS NULL OR o.status = :status)
+        AND (:orderType IS NULL OR o.orderType = :orderType)
+        AND ((:categoryId IS NULL AND :productId IS NULL) OR EXISTS (
+            SELECT 1 FROM OrderItem item
+            WHERE item.order = o
+              AND (:categoryId IS NULL OR item.product.category.id = :categoryId)
+              AND (:productId IS NULL OR item.product.id = :productId)
+        ))
+        AND (:staffId IS NULL OR u.id = :staffId)
+        AND (:cashierId IS NULL OR p.cashier.id = :cashierId)
+        AND (cast(:start as LocalDateTime) IS NULL OR o.createdAt >= :start)
+        AND (cast(:endExclusive as LocalDateTime) IS NULL OR o.createdAt < :endExclusive)
+        AND (
+            (:fromMinute <= :toMinute AND hour(o.createdAt)*60 + minute(o.createdAt) BETWEEN :fromMinute AND :toMinute)
+            OR (:fromMinute > :toMinute AND (
+                hour(o.createdAt)*60 + minute(o.createdAt) >= :fromMinute
+                OR hour(o.createdAt)*60 + minute(o.createdAt) <= :toMinute
+            ))
+        )
+        AND (:minAmount IS NULL OR coalesce(p.amount, cast(o.totalPrice as BigDecimal)) >= :minAmount)
+        AND (:maxAmount IS NULL OR coalesce(p.amount, cast(o.totalPrice as BigDecimal)) <= :maxAmount)
+        AND (
+            :keyword = '' OR o.id = :orderId
+            OR lower(t.tableNumber) LIKE lower(concat('%', :keyword, '%'))
+            OR lower(u.fullName) LIKE lower(concat('%', :keyword, '%'))
+            OR lower(s.customerName) LIKE lower(concat('%', :keyword, '%'))
+            OR s.customerPhone LIKE concat('%', :keyword, '%')
+            OR lower(p.cashierName) LIKE lower(concat('%', :keyword, '%'))
+        )
+        """;
 
-                OR (
-                    :orderId IS NOT NULL
-                    AND o.id = :orderId
-                )
-
-                OR LOWER(
-                    COALESCE(t.tableNumber, '')
-                ) LIKE LOWER(
-                    CONCAT('%', :keyword, '%')
-                )
-
-                OR LOWER(
-                    COALESCE(u.fullName, '')
-                ) LIKE LOWER(
-                    CONCAT('%', :keyword, '%')
-                )
-
-                OR LOWER(
-                    COALESCE(s.customerName, '')
-                ) LIKE LOWER(
-                    CONCAT('%', :keyword, '%')
-                )
-            )
-        """)
-    Page<Order> findAdminOrders(
-            @Param("keyword")
-            String keyword,
-
-            @Param("orderId")
-            Long orderId,
-
-            @Param("status")
-            EOrderStatus status,
-
-            @Param("orderType")
-            EOrderType orderType,
-
+    @Query(value = "SELECT o AS orderEntity, p AS payment, t AS diningTable, u AS staff, s AS delivery "
+            + ADMIN_ORDER_QUERY + " ORDER BY o.createdAt DESC, o.id DESC",
+            countQuery = "SELECT count(o) " + ADMIN_ORDER_QUERY)
+    Page<AdminOrderRow> findAdminOrders(
+            @Param("keyword") String keyword,
+            @Param("orderId") Long orderId,
+            @Param("status") EOrderStatus status,
+            @Param("orderType") EOrderType orderType,
+            @Param("categoryId") Long categoryId,
+            @Param("productId") Long productId,
+            @Param("staffId") Long staffId,
+            @Param("cashierId") Long cashierId,
+            @Param("start") LocalDateTime start,
+            @Param("endExclusive") LocalDateTime endExclusive,
+            @Param("fromMinute") int fromMinute,
+            @Param("toMinute") int toMinute,
+            @Param("minAmount") BigDecimal minAmount,
+            @Param("maxAmount") BigDecimal maxAmount,
             Pageable pageable
     );
 }

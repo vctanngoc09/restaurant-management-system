@@ -20,6 +20,7 @@ import vn.edu.ut.resto.mapper.PaymentMapper;
 
 import vn.edu.ut.resto.model.Order;
 import vn.edu.ut.resto.model.Payment;
+import vn.edu.ut.resto.model.User;
 import vn.edu.ut.resto.model.Promotion;
 import vn.edu.ut.resto.model.RestaurantSetting;
 import vn.edu.ut.resto.model.RestaurantTable;
@@ -386,7 +387,8 @@ public class PaymentServiceImpl
         // CURRENT CASHIER
         // ==================================================
 
-        String cashierName = currentUserService.getCurrentUsername();
+        User cashier = currentUserService.findCurrentUser()
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản đang đăng nhập."));
 
 
         // ==================================================
@@ -405,7 +407,7 @@ public class PaymentServiceImpl
                                 amount,
                                 cashReceived,
                                 changeAmount,
-                                cashierName
+                                cashier
                         );
 
 

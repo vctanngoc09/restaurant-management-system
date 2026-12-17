@@ -7,7 +7,8 @@ import vn.edu.ut.resto.dto.request.CreateOrderRequest;
 import vn.edu.ut.resto.model.KitchenTicket;
 import vn.edu.ut.resto.model.Order;
 
-import vn.edu.ut.resto.model.enums.EOrderStatus;
+import vn.edu.ut.resto.dto.request.AdminOrderFilter;
+import vn.edu.ut.resto.dto.response.OrderResponse;
 import vn.edu.ut.resto.model.enums.EOrderType;
 
 import java.util.Collection;
@@ -65,13 +66,7 @@ public interface OrderService {
             Long orderId
     );
 
-    Page<Order> getAdminOrders(
-            int page,
-            int size,
-            String keyword,
-            EOrderStatus status,
-            EOrderType orderType
-    );
+    Page<OrderResponse> getAdminOrders(int page, int size, AdminOrderFilter filter);
 
     Order getOrderDetails(
             Long orderId

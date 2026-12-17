@@ -9,6 +9,7 @@ import vn.edu.ut.resto.dto.response.ReceiptRestaurantResponse;
 import vn.edu.ut.resto.model.Order;
 import vn.edu.ut.resto.model.OrderItem;
 import vn.edu.ut.resto.model.Payment;
+import vn.edu.ut.resto.model.User;
 import vn.edu.ut.resto.model.Promotion;
 import vn.edu.ut.resto.model.RestaurantSetting;
 
@@ -29,6 +30,10 @@ import java.util.Map;
 @Component
 public class PaymentMapper {
 
+    public String receiptCode(Long paymentId) {
+        return String.format(java.util.Locale.ROOT, "HD%06d", paymentId);
+    }
+
 
     // ==================================================
     // CASH PAYMENT ENTITY
@@ -44,7 +49,7 @@ public class PaymentMapper {
             BigDecimal amount,
             BigDecimal cashReceived,
             BigDecimal changeAmount,
-            String cashierName
+            User cashier
     ) {
 
         Payment payment =
@@ -113,9 +118,8 @@ public class PaymentMapper {
         );
 
 
-        payment.setCashierName(
-                cashierName
-        );
+        payment.setCashier(cashier);
+        payment.setCashierName(cashier.getFullName());
 
 
         payment.setPaidAt(
@@ -271,11 +275,7 @@ public class PaymentMapper {
         // RECEIPT CODE
         // ==================================================
 
-        String receiptCode =
-                String.format(
-                        "HD%06d",
-                        payment.getId()
-                );
+        String receiptCode = receiptCode(payment.getId());
 
 
         // ==================================================

@@ -20,8 +20,7 @@ import vn.edu.ut.resto.mapper.OrderMapper;
 
 import vn.edu.ut.resto.model.Order;
 
-import vn.edu.ut.resto.model.enums.EOrderStatus;
-import vn.edu.ut.resto.model.enums.EOrderType;
+import vn.edu.ut.resto.dto.request.AdminOrderFilter;
 
 import vn.edu.ut.resto.service.OrderCancellationService;
 import vn.edu.ut.resto.service.OrderService;
@@ -55,45 +54,11 @@ public class AdminOrderController {
             >
     getAllOrders(
 
-            @RequestParam(
-                    defaultValue = "0"
-            )
-            int page,
-
-            @RequestParam(
-                    defaultValue = "8"
-            )
-            int size,
-
-            @RequestParam(
-                    required = false
-            )
-            String keyword,
-
-            @RequestParam(
-                    required = false
-            )
-            EOrderStatus status,
-
-            @RequestParam(
-                    required = false
-            )
-            EOrderType orderType
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "8") int size,
+            @ModelAttribute AdminOrderFilter filter
     ) {
-
-        Page<OrderResponse> orderPage =
-                orderService
-                        .getAdminOrders(
-                                page,
-                                size,
-                                keyword,
-                                status,
-                                orderType
-                        )
-                        .map(
-                                orderMapper::toSummaryResponse
-                        );
-
+        Page<OrderResponse> orderPage = orderService.getAdminOrders(page, size, filter);
 
         return ResponseEntity.ok(
                 new ApiResponse<>(

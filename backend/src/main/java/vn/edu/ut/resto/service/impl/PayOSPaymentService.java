@@ -13,6 +13,7 @@ import vn.edu.ut.resto.exception.InvalidOperationException;
 import vn.edu.ut.resto.exception.ResourceNotFoundException;
 import vn.edu.ut.resto.model.Order;
 import vn.edu.ut.resto.model.Payment;
+import vn.edu.ut.resto.model.User;
 import vn.edu.ut.resto.model.Promotion;
 import vn.edu.ut.resto.model.RestaurantSetting;
 import vn.edu.ut.resto.model.RestaurantTable;
@@ -146,7 +147,10 @@ public class PayOSPaymentService {
         payment.setAmount(pricing.amount);
         payment.setPaymentMethod(EPaymentMethod.VIETQR);
         payment.setPaymentStatus(EPaymentStatus.PENDING);
-        payment.setCashierName(currentUserService.getCurrentUsername());
+        User cashier = currentUserService.findCurrentUser()
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản đang đăng nhập."));
+        payment.setCashier(cashier);
+        payment.setCashierName(cashier.getFullName());
 
         payment = paymentRepository.saveAndFlush(payment);
         payment.setPayosOrderCode(payment.getId());

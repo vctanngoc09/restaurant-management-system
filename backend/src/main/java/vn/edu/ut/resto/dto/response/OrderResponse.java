@@ -3,6 +3,8 @@ package vn.edu.ut.resto.dto.response;
 import vn.edu.ut.resto.model.enums.EOrderStatus;
 import vn.edu.ut.resto.model.enums.EOrderType;
 
+import vn.edu.ut.resto.model.enums.EPaymentMethod;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -19,6 +21,12 @@ public class OrderResponse {
     private String note;
 
     private Double totalPrice;
+    private Long cashierId;
+    private String cashierName;
+    private BigDecimal paidAmount;
+    private LocalDateTime paidAt;
+    private EPaymentMethod paymentMethod;
+
 
 
     private Long tableId;
@@ -157,5 +165,45 @@ public class OrderResponse {
             List<OrderItemResponse> items
     ) {
         this.items = items;
+    }
+
+    public Long getCashierId() {
+        return cashierId;
+    }
+
+    public void setCashierId(Long cashierId) {
+        this.cashierId = cashierId;
+    }
+
+    public String getCashierName() {
+        return cashierName;
+    }
+
+    public void setCashierName(String cashierName) {
+        this.cashierName = cashierName;
+    }
+
+    public BigDecimal getPaidAmount() {
+        return paidAmount;
+    }
+
+    public void setPaidAmount(BigDecimal paidAmount) {
+        this.paidAmount = paidAmount;
+    }
+
+    public LocalDateTime getPaidAt() {
+        return paidAt;
+    }
+
+    public void setPaidAt(LocalDateTime paidAt) {
+        this.paidAt = paidAt;
+    }
+
+    public EPaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(EPaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
     }
 }
