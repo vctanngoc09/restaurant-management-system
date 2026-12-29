@@ -20,6 +20,27 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(LoginThrottledException.class)
+    public ResponseEntity<ErrorResponse> handleThrottle(LoginThrottledException ex) {
+        return ResponseEntity.status(429).header("Retry-After", Long.toString(ex.getRetryAfter()))
+                .body(new ErrorResponse(429, ex.getMessage(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(InvalidSessionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSession(InvalidSessionException ex) {
+        return ResponseEntity.status(401).body(new ErrorResponse(401, ex.getMessage(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(org.springframework.security.authentication.DisabledException.class)
+    public ResponseEntity<ErrorResponse> handleDisabled(Exception ex) {
+        return ResponseEntity.status(403).body(new ErrorResponse(403, "Tài khoản đã bị vô hiệu hóa.", LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleForbidden(Exception ex) {
+        return ResponseEntity.status(403).body(new ErrorResponse(403, "Bạn không có quyền truy cập.", LocalDateTime.now()));
+    }
+
 
     // =========================
     // DUPLICATE

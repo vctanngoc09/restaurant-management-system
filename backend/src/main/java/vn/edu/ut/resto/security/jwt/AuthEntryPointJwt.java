@@ -25,7 +25,7 @@ public class AuthEntryPointJwt implements AuthenticationEntryPoint {
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException authException)
             throws IOException, ServletException {
         // 1. Log lỗi ra Console để Dev mình dễ debug
-        logger.error("Lỗi xác thực (Unauthorized): {}", authException.getMessage());
+        logger.debug("Yêu cầu chưa xác thực: {}", request.getServletPath());
 
         // 2. Thiết lập phản hồi trả về cho Frontend (Dạng JSON)
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -35,7 +35,7 @@ public class AuthEntryPointJwt implements AuthenticationEntryPoint {
         final Map<String, Object> body = new HashMap<>();
         body.put("status", HttpServletResponse.SC_UNAUTHORIZED);
         body.put("error", "Unauthorized");
-        body.put("message", authException.getMessage()); // Thông báo lỗi cụ thể
+        body.put("message", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
         body.put("path", request.getServletPath()); // Đường dẫn mà User cố truy cập
 
         // 4. Dùng ObjectMapper để biến cái Map trên thành chuỗi JSON và gửi đi

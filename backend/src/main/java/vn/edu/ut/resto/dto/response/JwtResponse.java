@@ -1,6 +1,6 @@
 package vn.edu.ut.resto.dto.response;
 
-import java.util.List;
+import java.time.Instant;
 
 public class JwtResponse {
     private String token;
@@ -8,14 +8,19 @@ public class JwtResponse {
 
     // Sử dụng object UserResponse lồng vào bên trong
     private UserResponse user;
+    private final Instant expiryTime;
+    private final Instant refreshTokenExpiryTime;
 
-    public JwtResponse() {}
-
-    public JwtResponse(String token, UserResponse user) {
+    public JwtResponse(String token, UserResponse user, Instant expiryTime, Instant refreshTokenExpiryTime) {
+        this.expiryTime = expiryTime;
+        this.refreshTokenExpiryTime = refreshTokenExpiryTime;
         this.token = token;
         this.type = "Bearer";
         this.user = user;
     }
+
+    public Instant getExpiryTime() { return expiryTime; }
+    public Instant getRefreshTokenExpiryTime() { return refreshTokenExpiryTime; }
 
     // --- Getters và Setters ---
     public String getToken() {

@@ -4,6 +4,9 @@ import vn.edu.ut.resto.exception.CustomAccessDeniedHandler;
 import vn.edu.ut.resto.security.jwt.AuthEntryPointJwt;
 import vn.edu.ut.resto.security.jwt.AuthTokenFilter;
 import vn.edu.ut.resto.security.services.UserDetailsServiceImpl;
+import vn.edu.ut.resto.security.services.AccessAuthenticator;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,10 +41,8 @@ public class WebSecurityConfig {
     @Autowired
     private AuthEntryPointJwt unauthorizedHandler;
 
-    @Bean
-    public AuthTokenFilter authenticationJwtTokenFilter() {
-        return new AuthTokenFilter();
-    }
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -56,7 +57,8 @@ public class WebSecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("http://localhost:5173"));
+        config.setAllowedOrigins(List.of(frontendUrl));
+        config.setExposedHeaders(List.of("Retry-After"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
@@ -67,7 +69,7 @@ public class WebSecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(
-            HttpSecurity http
+            HttpSecurity http, AccessAuthenticator authenticator
     ) throws Exception {
 
         http
@@ -105,9 +107,8 @@ public class WebSecurityConfig {
 
                 .authorizeHttpRequests(auth ->
                         auth
-                                .requestMatchers(
-                                        "/api/auth/login"
-                                )
+                                .requestMatchers(HttpMethod.POST, "/api/auth/login",
+                                        "/api/auth/refresh-token", "/api/auth/logout")
                                 .permitAll()
                                 .requestMatchers(
                                         "/api/public/**"
@@ -142,7 +143,7 @@ public class WebSecurityConfig {
 
 
         http.addFilterBefore(
-                authenticationJwtTokenFilter(),
+                new AuthTokenFilter(authenticator),
                 UsernamePasswordAuthenticationFilter.class
         );
 

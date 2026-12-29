@@ -1,266 +1,67 @@
 package vn.edu.ut.resto.security.websocket;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
-
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
-
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.messaging.support.MessageHeaderAccessor;
-
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import vn.edu.ut.resto.exception.InvalidSessionException;
+import vn.edu.ut.resto.realtime.RealtimeTopics;
+import vn.edu.ut.resto.repository.RestaurantTableRepository;
+import vn.edu.ut.resto.security.services.AccessAuthenticator;
 
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-
-import vn.edu.ut.resto.security.jwt.JwtUtils;
-import vn.edu.ut.resto.security.services.UserDetailsServiceImpl;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-
 class WebSocketAuthInterceptorTest {
-
-
-    private JwtUtils jwtUtils;
-
-    private UserDetailsServiceImpl
-            userDetailsService;
-
-    private MessageChannel channel;
-
-    private WebSocketAuthInterceptor interceptor;
-
-
-    @BeforeEach
-    void setUp() {
-
-        jwtUtils =
-                mock(JwtUtils.class);
-
-        userDetailsService =
-                mock(UserDetailsServiceImpl.class);
-
-        channel =
-                mock(MessageChannel.class);
-
-
-        interceptor =
-                new WebSocketAuthInterceptor(
-                        jwtUtils,
-                        userDetailsService
-                );
-    }
-
-
-    // ==================================================
-    // VALID JWT
-    // ==================================================
+    private final AccessAuthenticator auth = mock(AccessAuthenticator.class);
+    private final MessageChannel channel = mock(MessageChannel.class);
+    private final WebSocketAuthInterceptor interceptor = new WebSocketAuthInterceptor(auth);
 
     @Test
-    void connectWithValidJwt_shouldAuthenticate() {
-
-        String token =
-                "valid-token";
-
-
-        UserDetails userDetails =
-                User
-                        .withUsername("waiter01")
-                        .password("password")
-                        .authorities("ROLE_WAITER")
-                        .build();
-
-
-        when(
-                jwtUtils.validateJwtToken(token)
-        ).thenReturn(true);
-
-
-        when(
-                jwtUtils.getUserNameFromJwtToken(token)
-        ).thenReturn("waiter01");
-
-
-        when(
-                userDetailsService
-                        .loadUserByUsername("waiter01")
-        ).thenReturn(userDetails);
-
-
-        Message<byte[]> message =
-                connectMessage(
-                        "Bearer " + token
-                );
-
-
-        Message<?> result =
-                interceptor.preSend(
-                        message,
-                        channel
-                );
-
-
-        StompHeaderAccessor accessor =
-                MessageHeaderAccessor.getAccessor(
-                        result,
-                        StompHeaderAccessor.class
-                );
-
-
-        assertNotNull(accessor);
-        assertNotNull(accessor.getUser());
-
-        assertEquals(
-                "waiter01",
-                accessor.getUser().getName()
-        );
+    void validSessionSetsPrincipal() {
+        var principal = UsernamePasswordAuthenticationToken.authenticated("waiter01", null, List.of());
+        when(auth.authenticate("valid")).thenReturn(principal);
+        var result = interceptor.preSend(connect("Bearer valid"), channel);
+        assertSame(principal, MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class).getUser());
     }
-
-
-    // ==================================================
-    // NO TOKEN
-    // ==================================================
 
     @Test
-    void connectWithoutJwt_shouldReject() {
-
-        Message<byte[]> message =
-                connectMessage(null);
-
-
-        assertThrows(
-                BadCredentialsException.class,
-                () ->
-                        interceptor.preSend(
-                                message,
-                                channel
-                        )
-        );
+    void guestCanConnectForQrMenuButNotSubscribeToEmployeeTopics() {
+        var result = interceptor.preSend(connect(null), channel);
+        assertNull(MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class).getUser());
+        var authorization = new WebSocketAuthorizationInterceptor(mock(RestaurantTableRepository.class));
+        assertNotNull(authorization.preSend(subscribe(RealtimeTopics.PUBLIC_MENU), channel));
+        assertThrows(AccessDeniedException.class,
+                () -> authorization.preSend(subscribe(RealtimeTopics.KITCHEN), channel));
+        verifyNoInteractions(auth);
     }
-
-
-    // ==================================================
-    // INVALID JWT
-    // ==================================================
 
     @Test
-    void connectWithInvalidJwt_shouldReject() {
-
-        String token =
-                "invalid-token";
-
-
-        when(
-                jwtUtils.validateJwtToken(token)
-        ).thenReturn(false);
-
-
-        Message<byte[]> message =
-                connectMessage(
-                        "Bearer " + token
-                );
-
-
-        assertThrows(
-                BadCredentialsException.class,
-                () ->
-                        interceptor.preSend(
-                                message,
-                                channel
-                        )
-        );
+    void invalidOrRevokedSessionIsNotTreatedAsGuest() {
+        when(auth.authenticate("revoked")).thenThrow(new InvalidSessionException());
+        assertThrows(InvalidSessionException.class, () -> interceptor.preSend(connect("Bearer revoked"), channel));
+        assertThrows(BadCredentialsException.class, () -> interceptor.preSend(connect("Bearer "), channel));
+        assertThrows(BadCredentialsException.class, () -> interceptor.preSend(connect("Basic invalid"), channel));
     }
 
-
-    // ==================================================
-    // DISABLED USER
-    // ==================================================
-
-    @Test
-    void disabledUser_shouldReject() {
-
-        String token =
-                "valid-disabled-token";
-
-
-        UserDetails userDetails =
-                User
-                        .withUsername("chef01")
-                        .password("password")
-                        .authorities("ROLE_CHEF")
-                        .disabled(true)
-                        .build();
-
-
-        when(
-                jwtUtils.validateJwtToken(token)
-        ).thenReturn(true);
-
-
-        when(
-                jwtUtils.getUserNameFromJwtToken(token)
-        ).thenReturn("chef01");
-
-
-        when(
-                userDetailsService
-                        .loadUserByUsername("chef01")
-        ).thenReturn(userDetails);
-
-
-        Message<byte[]> message =
-                connectMessage(
-                        "Bearer " + token
-                );
-
-
-        assertThrows(
-                DisabledException.class,
-                () ->
-                        interceptor.preSend(
-                                message,
-                                channel
-                        )
-        );
-    }
-
-
-    // ==================================================
-    // HELPER
-    // ==================================================
-
-    private Message<byte[]> connectMessage(
-            String authorization
-    ) {
-
-        StompHeaderAccessor accessor =
-                StompHeaderAccessor.create(
-                        StompCommand.CONNECT
-                );
-
-
+    private Message<byte[]> connect(String header) {
+        var accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
         accessor.setLeaveMutable(true);
+        if (header != null) accessor.addNativeHeader("Authorization", header);
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    }
 
-
-        if (authorization != null) {
-
-            accessor.addNativeHeader(
-                    "Authorization",
-                    authorization
-            );
-        }
-
-
-        return MessageBuilder.createMessage(
-                new byte[0],
-                accessor.getMessageHeaders()
-        );
+    private Message<byte[]> subscribe(String destination) {
+        var accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        accessor.setDestination(destination);
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
     }
 }

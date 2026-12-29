@@ -20,6 +20,8 @@ import vn.edu.ut.resto.model.enums.ERole;
 import vn.edu.ut.resto.model.enums.EUserStatus;
 import vn.edu.ut.resto.repository.RoleRepository;
 import vn.edu.ut.resto.repository.UserRepository;
+import vn.edu.ut.resto.repository.AuthSessionRepository;
+import java.time.Instant;
 import vn.edu.ut.resto.service.UserService;
 
 import java.util.HashSet;
@@ -34,6 +36,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AuthSessionRepository sessions;
 
     @Autowired
     private RoleRepository roleRepository;
@@ -85,6 +90,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public void deactivateStaff(Long id) {
 
         if (DEFAULT_ADMIN_ID.equals(id)) {
@@ -93,7 +99,7 @@ public class UserServiceImpl implements UserService {
             );
         }
 
-        User user = userRepository.findById(id)
+        User user = userRepository.lockById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Không tìm thấy nhân viên có ID: " + id
@@ -106,17 +112,19 @@ public class UserServiceImpl implements UserService {
         }
 
         user.setStatus(EUserStatus.INACTIVE);
+        sessions.revokeAll(id, Instant.now(), "DEACTIVATED");
 
         userRepository.save(user);
     }
 
     @Override
+    @Transactional
     public User updateStaff(
             Long id,
             UpdateStaffRequest request
     ) {
 
-        User user = userRepository.findById(id)
+        User user = userRepository.lockById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Không tìm thấy nhân viên có ID: " + id
@@ -126,7 +134,7 @@ public class UserServiceImpl implements UserService {
 
         if (DEFAULT_ADMIN_ID.equals(id)) {
 
-            boolean hasAdminRole = request
+            boolean hasAdminRole = request.getRoles() != null && request
                     .getRoles()
                     .stream()
                     .anyMatch(role ->
@@ -170,6 +178,7 @@ public class UserServiceImpl implements UserService {
         // UPDATE BASIC INFORMATION
         // =========================
 
+        boolean renamed = !user.getUsername().equals(request.getUsername());
         userMapper.updateEntity(request, user);
 
 
@@ -177,10 +186,9 @@ public class UserServiceImpl implements UserService {
         // UPDATE PASSWORD
         // =========================
 
-        if (
-                request.getPassword() != null &&
-                        !request.getPassword().isBlank()
-        ) {
+        boolean passwordChanged = request.getPassword() != null && !request.getPassword().isBlank();
+        if (passwordChanged) {
+            user.resetLoginAttempts();
 
             user.setPassword(
                     encoder.encode(request.getPassword())
@@ -192,11 +200,11 @@ public class UserServiceImpl implements UserService {
         // UPDATE ROLE
         // =========================
 
-        user.setRoles(
-                resolveRoles(request.getRoles())
-        );
-
-
+        Set<Role> roles = resolveRoles(request.getRoles());
+        if (passwordChanged || renamed || !roles.equals(user.getRoles())) {
+            sessions.revokeAll(id, Instant.now(), passwordChanged ? "ADMIN_RESET_PASSWORD" : "ACCOUNT_CHANGED");
+        }
+        user.setRoles(roles);
         return userRepository.save(user);
     }
 
@@ -311,9 +319,10 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public User restoreStaff(Long id) {
 
-        User user = userRepository.findById(id)
+        User user = userRepository.lockById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Không tìm thấy nhân viên có ID: " + id
@@ -321,6 +330,7 @@ public class UserServiceImpl implements UserService {
                 );
 
         user.setStatus(EUserStatus.ACTIVE);
+        user.resetLoginAttempts();
 
         return userRepository.save(user);
     }

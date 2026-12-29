@@ -1,6 +1,10 @@
 package vn.edu.ut.resto.model;
 
 import jakarta.persistence.*;
+import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import vn.edu.ut.resto.model.enums.EUserStatus;
 
 import java.util.HashSet;
@@ -18,7 +22,23 @@ public class User {
     private String username;
 
     @Column(nullable = false)
+    @JsonIgnore
     private String password;
+
+    @Getter @Setter @JsonIgnore
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int failedLoginAttempts;
+
+    @Getter @Setter @JsonIgnore
+    private Instant lockedUntil;
+
+    @Getter @Setter @JsonIgnore
+    private Instant lastLoginAt;
+
+    public void resetLoginAttempts() {
+        failedLoginAttempts = 0;
+        lockedUntil = null;
+    }
 
     @Column(nullable = false)
     private String fullName;
