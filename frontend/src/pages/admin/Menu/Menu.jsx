@@ -93,6 +93,8 @@ function Menu() {
 
   const [menuForm, setMenuForm] = useState(EMPTY_MENU_FORM);
 
+  const [saving, setSaving] = useState(false);
+
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
 
   // =============================
@@ -287,6 +289,10 @@ function Menu() {
   const handleSave = async (event) => {
     event.preventDefault();
 
+    if (saving) {
+      return;
+    }
+
     const name = menuForm.name.trim();
 
     const price = Number(menuForm.price);
@@ -301,6 +307,12 @@ function Menu() {
 
     if (Number.isNaN(price) || price <= 0) {
       toast.error("Đơn giá phải lớn hơn 0.");
+
+      return;
+    }
+
+    if (price % 1000 !== 0) {
+      toast.error("Đơn giá phải là bội số của 1,000đ.");
 
       return;
     }
@@ -333,6 +345,8 @@ function Menu() {
       removeImage: menuForm.removeImage,
     };
 
+    setSaving(true);
+
     try {
       if (editingItem) {
         await productService.update(editingItem.id, payload);
@@ -348,14 +362,6 @@ function Menu() {
 
         toast.success(`Thêm món "${name}" thành công!`);
       }
-
-      handleCloseModal();
-
-      if (!editingItem && page !== 0) {
-        setPage(0);
-      } else {
-        await fetchProducts();
-      }
     } catch (error) {
       console.error(error);
 
@@ -365,6 +371,23 @@ function Menu() {
           ? "Không thể cập nhật món ăn."
           : "Không thể thêm món ăn."),
       );
+
+      return;
+    } finally {
+      setSaving(false);
+    }
+
+    // =============================
+    // SUCCESS
+    // -> CLOSE + REFRESH
+    // =============================
+
+    handleCloseModal();
+
+    if (!editingItem && page !== 0) {
+      setPage(0);
+    } else {
+      await fetchProducts();
     }
   };
 
@@ -583,6 +606,7 @@ function Menu() {
         form={menuForm}
         categories={categories}
         categoriesLoading={categoriesLoading}
+        saving={saving}
         onChange={setMenuForm}
         onClose={handleCloseModal}
         onSubmit={handleSave}

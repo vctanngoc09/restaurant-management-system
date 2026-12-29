@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Eye, EyeOff, KeyRound, Lock, Soup, User } from "lucide-react";
@@ -10,16 +10,28 @@ import styles from "./LoginForm.module.css";
 
 function LoginForm() {
   const navigate = useNavigate();
-  const { login, logout } = useAuth();
+  const { login, logout, sessionMessage } = useAuth();
   const [employeeId, setEmployeeId] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [lock, setLock] = useState(null);
+  const waiting = lock?.username === employeeId.trim() && lock.seconds > 0;
+
+  useEffect(() => {
+    if (!lock) return;
+    const timer = setTimeout(() => {
+      const seconds = Math.ceil((lock.until - Date.now()) / 1000);
+      setLock(seconds > 0 ? { ...lock, seconds } : null);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [lock]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading || waiting) return;
 
     setErrorMsg("");
 
@@ -33,45 +45,33 @@ function LoginForm() {
     try {
       setLoading(true);
 
-      // 1. Context gọi Backend + lưu AuthStorage
       const result = await login({
         username,
         password,
         rememberMe,
       });
 
-      console.log("LOGIN USER:", result.user);
-
-      // 2. Xác định trang theo role
       const redirectPath = authService.getHomeRedirectPath(result.user.roles);
 
-      // 3. Không có role hợp lệ
       if (redirectPath === "/login") {
-        logout();
+        await logout();
 
         setErrorMsg("Tài khoản chưa được cấp quyền truy cập.");
 
         return;
       }
 
-      // 4. Success
       toast.success(result.message || "Đăng nhập thành công!");
 
-      // 5. Redirect
-      navigate(redirectPath, {
-        replace: true,
-      });
+      navigate(redirectPath, { replace: true });
     } catch (error) {
-      console.error("LOGIN ERROR:", error);
-
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        "Tên đăng nhập hoặc mật khẩu không chính xác.";
-
-      setErrorMsg(message);
-
-      toast.error("Đăng nhập thất bại.");
+      if (error.response?.status === 429) {
+        const seconds = Number(error.response.headers["retry-after"]) || 30;
+        setLock({ username, seconds, until: Date.now() + seconds * 1000 });
+      } else {
+        setErrorMsg(error.response?.data?.message ||
+          (error.isAxiosError ? "Không thể kết nối máy chủ. Vui lòng thử lại." : error.message));
+      }
     } finally {
       setLoading(false);
     }
@@ -105,7 +105,13 @@ function LoginForm() {
         </p>
       </header>
 
-      {errorMsg && <div className={styles.error}>{errorMsg}</div>}
+      {waiting ? (
+        <div className={styles.error} role="alert">
+          Tài khoản tạm khóa do đăng nhập sai nhiều lần. Thử lại sau {lock.seconds} giây.
+        </div>
+      ) : (errorMsg || sessionMessage) && (
+        <div className={styles.error} role="alert">{errorMsg || sessionMessage}</div>
+      )}
 
       <form className={styles.form} onSubmit={handleSubmit}>
         <div className={styles.formGroup}>
@@ -170,7 +176,7 @@ function LoginForm() {
         <button
           className={styles.submitButton}
           type="submit"
-          disabled={loading}
+          disabled={loading || waiting}
         >
           <Lock size={17} />
 

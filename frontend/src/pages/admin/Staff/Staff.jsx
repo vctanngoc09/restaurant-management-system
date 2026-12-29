@@ -25,7 +25,7 @@ import usePagination from "../../../hooks/usePagination";
 function Staff() {
   const navigate = useNavigate();
 
-  const { user: currentUser, updateCurrentUser, logout } = useAuth();
+  const { user: currentUser, updateCurrentUser, clearRevokedSession } = useAuth();
 
   const EMPTY_STAFF_FORM = {
     fullName: "",
@@ -65,41 +65,27 @@ function Staff() {
   const [staffForm, setStaffForm] = useState(EMPTY_STAFF_FORM);
 
   const fetchStaff = useCallback(
-    async ({ showLoading = false } = {}) => {
-      try {
-        if (showLoading) {
-          setLoading(true);
+    (signal) => staffService.getAll({ page, size, signal })
+      .then(({ data }) => {
+        if (signal?.aborted) return;
+        setStaffList(data?.content || []);
+        updatePagination(data);
+      })
+      .catch((error) => {
+        if (!signal?.aborted) {
+          toast.error(error.response?.data?.message || "Không thể tải danh sách nhân viên.");
         }
-
-        const response = await staffService.getAll({
-          page,
-          size,
-        });
-
-        const pageData = response.data;
-
-        setStaffList(pageData?.content || []);
-
-        updatePagination(pageData);
-      } catch (error) {
-        console.error(error);
-
-        toast.error(
-          error.response?.data?.message || "Không thể tải danh sách nhân viên.",
-        );
-      } finally {
-        if (showLoading) {
-          setLoading(false);
-        }
-      }
-    },
+      })
+      .finally(() => {
+        if (!signal?.aborted) setLoading(false);
+      }),
     [page, size, updatePagination],
   );
 
   useEffect(() => {
-    fetchStaff({
-      showLoading: true,
-    });
+    const controller = new AbortController();
+    fetchStaff(controller.signal);
+    return () => controller.abort();
   }, [fetchStaff]);
 
   // =========================
@@ -204,10 +190,11 @@ function Staff() {
 
           const passwordChanged = Boolean(password);
 
-          const stillAdmin = updatedStaff.roles?.includes("ROLE_ADMIN");
+          const rolesChanged = currentUser.roles.length !== updatedStaff.roles.length ||
+            currentUser.roles.some((role) => !updatedStaff.roles.includes(role));
 
-          if (usernameChanged || passwordChanged || !stillAdmin) {
-            logout();
+          if (usernameChanged || passwordChanged || rolesChanged) {
+            clearRevokedSession();
 
             toast.success(
               "Thông tin tài khoản đã thay đổi. Vui lòng đăng nhập lại.",
@@ -223,9 +210,7 @@ function Staff() {
           updateCurrentUser(updatedStaff);
         }
 
-        await fetchStaff({
-          showLoading: false,
-        });
+        await fetchStaff();
 
         toast.success("Cập nhật nhân viên thành công!");
       } else {
@@ -234,10 +219,9 @@ function Staff() {
         toast.success("Thêm nhân viên thành công!");
 
         if (page === 0) {
-          await fetchStaff({
-            showLoading: false,
-          });
+          await fetchStaff();
         } else {
+          setLoading(true);
           setPage(0);
         }
       }
@@ -281,7 +265,7 @@ function Staff() {
       await staffService.deactivate(staff.id);
 
       if (isCurrentUser) {
-        logout();
+        clearRevokedSession();
 
         toast.success("Tài khoản của bạn đã được vô hiệu hóa.");
 
@@ -307,9 +291,7 @@ function Staff() {
         ),
       );
 
-      await fetchStaff({
-        showLoading: false,
-      });
+      await fetchStaff();
 
       toast.success(`Đã vô hiệu hóa nhân viên ${staff.fullName}.`);
     } catch (error) {
@@ -340,9 +322,7 @@ function Staff() {
           item.id === staff.id ? restoredStaff : item,
         ),
       );
-      await fetchStaff({
-        showLoading: false,
-      });
+      await fetchStaff();
 
       toast.success(`Đã khôi phục nhân viên ${staff.fullName}.`);
     } catch (error) {
@@ -458,7 +438,10 @@ function Staff() {
               totalPages={totalPages}
               hasNext={hasNext}
               hasPrevious={hasPrevious}
-              onPageChange={setPage}
+              onPageChange={(nextPage) => {
+                if (page !== nextPage) setLoading(true);
+                setPage(nextPage);
+              }}
             />
           </>
         )}

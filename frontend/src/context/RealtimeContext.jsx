@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useEffect,
   useMemo,
@@ -11,13 +10,11 @@ import { Client } from "@stomp/stompjs";
 
 import useAuth from "../hooks/useAuth";
 
-import AuthStorage from "../services/AuthStorage";
-
 import { ROLES } from "../constants/roles";
 
 import { REALTIME_TOPICS } from "../constants/realtime";
 
-export const RealtimeContext = createContext(null);
+import { RealtimeContext } from "./realtimeState";
 
 // ==================================================
 // WEBSOCKET URL
@@ -110,7 +107,7 @@ function getTopicsForRoles(roles = []) {
 // ==================================================
 
 export function RealtimeProvider({ children }) {
-  const { isAuthenticated, roles } = useAuth();
+  const { token, roles } = useAuth();
 
   const [connected, setConnected] = useState(false);
 
@@ -187,17 +184,7 @@ export function RealtimeProvider({ children }) {
   // ==================================================
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setConnected(false);
-
-      return undefined;
-    }
-
-    const token = AuthStorage.getToken();
-
     if (!token) {
-      setConnected(false);
-
       return undefined;
     }
 
@@ -226,16 +213,6 @@ export function RealtimeProvider({ children }) {
     clientRef.current = client;
 
     // ==================================================
-    // DEBUG
-    // ==================================================
-
-    client.debug = (message) => {
-      if (import.meta.env.DEV) {
-        console.debug("[STOMP]", message);
-      }
-    };
-
-    // ==================================================
     // CONNECTED
     // ==================================================
 
@@ -250,6 +227,7 @@ export function RealtimeProvider({ children }) {
 
       topics.forEach((topic) => {
         client.subscribe(topic, (frame) => {
+          if (disposed) return;
           let event;
 
           try {
@@ -296,6 +274,7 @@ export function RealtimeProvider({ children }) {
     // ==================================================
 
     client.onStompError = (frame) => {
+      if (disposed) return;
       console.error("❌ STOMP ERROR:", frame.headers?.message, frame.body);
 
       setConnected(false);
@@ -336,7 +315,7 @@ export function RealtimeProvider({ children }) {
 
       void client.deactivate();
     };
-  }, [isAuthenticated, roles, emit]);
+  }, [token, roles, emit]);
 
   const value = useMemo(
     () => ({

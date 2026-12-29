@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ImageIcon, Trash2, Upload, X } from "lucide-react";
 
 import { toast } from "react-toastify";
+
+import {
+  formatThousands,
+  parseThousands,
+} from "../../../../../utils/formatThousands";
 
 import styles from "./MenuFormModal.module.css";
 
@@ -12,11 +17,34 @@ function MenuFormModal({
   form,
   categories,
   categoriesLoading,
+  saving = false,
   onChange,
   onClose,
   onSubmit,
 }) {
   const [previewUrl, setPreviewUrl] = useState(null);
+
+  const priceInputRef = useRef(null);
+
+  const priceCaretRef = useRef(null);
+
+  // =========================
+  // PRICE CARET
+  // Giữ con trỏ đúng chỗ sau khi
+  // thêm / bớt dấu phẩy.
+  // =========================
+
+  useLayoutEffect(() => {
+    if (priceCaretRef.current === null) {
+      return;
+    }
+
+    const caret = priceCaretRef.current;
+
+    priceCaretRef.current = null;
+
+    priceInputRef.current?.setSelectionRange(caret, caret);
+  });
 
   // =========================
   // IMAGE PREVIEW
@@ -77,6 +105,51 @@ function MenuFormModal({
 
       [field]: value,
     });
+  };
+
+  // =========================
+  // PRICE
+  // Hiển thị 50,000
+  // nhưng form vẫn lưu "50000".
+  // =========================
+
+  const handlePriceChange = (event) => {
+    const { value, selectionStart } = event.target;
+
+    const price = parseThousands(value);
+
+    const digitsBeforeCaret = value
+      .slice(0, selectionStart ?? value.length)
+      .replace(/\D/g, "").length;
+
+    const formatted = formatThousands(price);
+
+    let caret = 0;
+
+    let digits = 0;
+
+    while (caret < formatted.length && digits < digitsBeforeCaret) {
+      if (formatted[caret] !== ",") {
+        digits += 1;
+      }
+
+      caret += 1;
+    }
+
+    priceCaretRef.current = caret;
+
+    updateField("price", price);
+  };
+
+  // =========================
+  // CLOSE
+  // Không cho đóng khi đang lưu.
+  // =========================
+
+  const handleClose = () => {
+    if (!saving) {
+      onClose();
+    }
   };
 
   // =========================
@@ -168,7 +241,7 @@ function MenuFormModal({
   };
 
   return (
-    <div className={styles.backdrop} onMouseDown={onClose}>
+    <div className={styles.backdrop} onMouseDown={handleClose}>
       <div
         className={styles.modal}
         onMouseDown={(event) => event.stopPropagation()}
@@ -184,8 +257,10 @@ function MenuFormModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className={styles.closeButton}
+            disabled={saving}
+            aria-label="Đóng"
           >
             <X size={20} />
           </button>
@@ -209,6 +284,7 @@ function MenuFormModal({
               onChange={(event) => updateField("name", event.target.value)}
               placeholder={"VD: Hủ Tiếu Nam Vang"}
               maxLength={150}
+              disabled={saving}
               required
             />
           </div>
@@ -225,7 +301,7 @@ function MenuFormModal({
               onChange={(event) =>
                 updateField("categoryId", event.target.value)
               }
-              disabled={categoriesLoading}
+              disabled={saving || categoriesLoading}
               required
             >
               <option value="">
@@ -254,12 +330,15 @@ function MenuFormModal({
             <label>Đơn Giá (VND)</label>
 
             <input
-              type="number"
-              min="1000"
-              step="1000"
-              value={form.price}
-              onChange={(event) => updateField("price", event.target.value)}
-              placeholder={"VD: 55000"}
+              ref={priceInputRef}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={15}
+              value={formatThousands(form.price)}
+              onChange={handlePriceChange}
+              placeholder={"VD: 55,000"}
+              disabled={saving}
               required
             />
           </div>
@@ -300,6 +379,7 @@ function MenuFormModal({
                       ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                     }
                     onChange={handleImageChange}
+                    disabled={saving}
                     hidden
                   />
                 </label>
@@ -309,6 +389,7 @@ function MenuFormModal({
                     type="button"
                     className={styles.removeImageButton}
                     onClick={handleRemoveImage}
+                    disabled={saving}
                   >
                     <Trash2 size={17} />
                     Xóa Ảnh
@@ -336,7 +417,8 @@ function MenuFormModal({
             <button
               type="button"
               className={styles.cancelButton}
-              onClick={onClose}
+              onClick={handleClose}
+              disabled={saving}
             >
               Hủy
             </button>
@@ -344,9 +426,15 @@ function MenuFormModal({
             <button
               type="submit"
               className={styles.saveButton}
-              disabled={categoriesLoading || categories.length === 0}
+              disabled={
+                saving || categoriesLoading || categories.length === 0
+              }
             >
-              {editingItem ? "Cập Nhật Món" : "Lưu Món Mới"}
+              {saving
+                ? "Đang lưu..."
+                : editingItem
+                  ? "Cập Nhật Món"
+                  : "Lưu Món Mới"}
             </button>
           </footer>
         </form>

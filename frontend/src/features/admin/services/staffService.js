@@ -3,8 +3,9 @@ import api from "../../../services/api";
 const STAFF_URL = "/api/admin/staff";
 
 const staffService = {
-  async getAll({ page = 0, size = 8 } = {}) {
+  async getAll({ page = 0, size = 8, signal } = {}) {
     const response = await api.get(STAFF_URL, {
+      signal,
       params: {
         page,
         size,

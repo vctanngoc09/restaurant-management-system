@@ -1,6 +1,6 @@
 import { useContext } from "react";
 
-import { RealtimeContext } from "../context/RealtimeContext";
+import { RealtimeContext } from "../context/realtimeState";
 
 function useRealtime() {
   const context = useContext(RealtimeContext);

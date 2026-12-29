@@ -1,33 +1,47 @@
-import api from "./api";
-import AuthStorage from "./AuthStorage";
+import axios from "axios";
 import { ROLES } from "../constants/roles";
+import { createAuthSession, SESSION_MARKER } from "./authSession";
 
-const authService = {
-  async login(credentials) {
-    const response = await api.post("/api/auth/login", credentials);
+// Discard credentials left by the previous frontend. Never restore a user from storage.
+for (const storage of [localStorage, sessionStorage]) {
+  storage.removeItem("token");
+  storage.removeItem("user");
+}
 
-    return response.data;
-  },
+// Separate client prevents a failed login/refresh/logout from recursively refreshing.
+const client = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL,
+  timeout: 15000,
+  withCredentials: true,
+  headers: { "X-Requested-With": "XMLHttpRequest" },
+});
 
-  getHomeRedirectPath(roles = AuthStorage.getRoles()) {
-    if (roles.includes(ROLES.ADMIN)) {
-      return "/admin";
-    }
+const channel = typeof BroadcastChannel === "function"
+  ? new BroadcastChannel(SESSION_MARKER)
+  : null;
 
-    if (roles.includes(ROLES.CASHIER)) {
-      return "/cashier";
-    }
+const authService = createAuthSession({
+  client, storage: localStorage, channel, locks: navigator.locks,
+});
 
-    if (roles.includes(ROLES.CHEF)) {
-      return "/chef";
-    }
+function handleStorage(event) {
+  if (event.key === SESSION_MARKER) authService.syncMarker();
+}
 
-    if (roles.includes(ROLES.WAITER)) {
-      return "/waiter";
-    }
+window.addEventListener("storage", handleStorage);
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    window.removeEventListener("storage", handleStorage);
+    channel?.close();
+  });
+}
 
-    return "/login";
-  },
+authService.getHomeRedirectPath = (roles = []) => {
+  if (roles.includes(ROLES.ADMIN)) return "/admin";
+  if (roles.includes(ROLES.CASHIER)) return "/cashier";
+  if (roles.includes(ROLES.CHEF)) return "/chef";
+  if (roles.includes(ROLES.WAITER)) return "/waiter";
+  return "/login";
 };
 
 export default authService;

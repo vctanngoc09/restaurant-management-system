@@ -1,0 +1,42 @@
+.screen {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background: var(--color-background-soft);
+}
+
+.content {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 400px;
+  text-align: center;
+  color: var(--color-primary);
+}
+
+.content h1 {
+  color: var(--color-text-primary);
+  font-size: 21px;
+}
+
+.content p {
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+.content button {
+  padding: 12px 24px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: white;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation: spin 1s linear infinite; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

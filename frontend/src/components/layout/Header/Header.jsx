@@ -245,18 +245,15 @@ function Header() {
   // LOGOUT
   // ==================================================
 
-  const handleLogout = () => {
-    logout();
-
+  const handleLogout = async () => {
     setShowProfileMenu(false);
-
     setShowNotificationMenu(false);
-
-    toast.success("Đăng xuất thành công!");
-
-    navigate("/login", {
-      replace: true,
-    });
+    try {
+      await logout();
+      toast.success("Đăng xuất thành công!");
+    } catch {
+      toast.warning("Đã thoát trên thiết bị này. Hệ thống sẽ thử đăng xuất trên máy chủ khi có kết nối.");
+    }
   };
 
   // ==================================================
