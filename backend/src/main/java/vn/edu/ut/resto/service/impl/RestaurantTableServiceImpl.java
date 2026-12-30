@@ -17,6 +17,7 @@ import vn.edu.ut.resto.model.enums.EOrderStatus;
 import vn.edu.ut.resto.model.enums.ETableStatus;
 import vn.edu.ut.resto.repository.AreaRepository;
 import vn.edu.ut.resto.repository.OrderRepository;
+import vn.edu.ut.resto.repository.OrderRepository.TableOrderSummary;
 import vn.edu.ut.resto.repository.RestaurantTableRepository;
 
 import vn.edu.ut.resto.service.RestaurantTableService;
@@ -229,6 +230,37 @@ public class RestaurantTableServiceImpl
                 pageable,
                 idPage.getTotalElements()
         );
+    }
+
+
+    // =========================
+    // ACTIVE ORDER SUMMARIES
+    // =========================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, TableOrderSummary> getActiveOrderSummaries(
+            Collection<Long> tableIds
+    ) {
+
+        if (tableIds.isEmpty()) {
+            return Map.of();
+        }
+
+        return orderRepository
+                .findOrderSummariesByTableIds(
+                        tableIds,
+                        ACTIVE_ORDER_STATUSES
+                )
+                .stream()
+                .collect(
+                        Collectors.toMap(
+                                TableOrderSummary::getTableId,
+                                Function.identity(),
+                                // Giữ đơn mới nhất
+                                (newest, older) -> newest
+                        )
+                );
     }
 
 

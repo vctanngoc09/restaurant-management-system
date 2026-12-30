@@ -21,10 +21,12 @@ import vn.edu.ut.resto.mapper.RestaurantTableMapper;
 import vn.edu.ut.resto.model.RestaurantTable;
 
 import vn.edu.ut.resto.model.enums.ETableStatus;
+import vn.edu.ut.resto.repository.OrderRepository.TableOrderSummary;
 import vn.edu.ut.resto.service.QrCodeService;
 import vn.edu.ut.resto.service.RestaurantTableService;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/tables")
@@ -72,16 +74,28 @@ public class RestaurantTableController {
 
     ) {
 
+        Page<RestaurantTable> tables =
+                tableService.getAllTables(
+                        page,
+                        size,
+                        keyword,
+                        areaId,
+                        status
+                );
+
+        Map<Long, TableOrderSummary> summaries =
+                tableService.getActiveOrderSummaries(
+                        tables.map(RestaurantTable::getId)
+                                .getContent()
+                );
+
         Page<TableResponse> tablePage =
-                tableService
-                        .getAllTables(
-                                page,
-                                size,
-                                keyword,
-                                areaId,
-                                status
+                tables.map(table ->
+                        toResponse(
+                                table,
+                                summaries.get(table.getId())
                         )
-                        .map(tableMapper::toResponse);
+                );
 
 
         PageResponse<TableResponse> response =
@@ -115,7 +129,7 @@ public class RestaurantTableController {
                 new ApiResponse<>(
                         200,
                         "Lấy thông tin bàn thành công!",
-                        tableMapper.toResponse(table)
+                        toResponseWithOrder(table)
                 )
         );
     }
@@ -170,7 +184,7 @@ public class RestaurantTableController {
                 new ApiResponse<>(
                         200,
                         "Cập nhật bàn thành công!",
-                        tableMapper.toResponse(table)
+                        toResponseWithOrder(table)
                 )
         );
     }
@@ -253,6 +267,44 @@ public class RestaurantTableController {
                         "image/png"
                 )
                 .body(qrImage);
+    }
+
+
+    // =========================
+    // TABLE + ACTIVE ORDER
+    // =========================
+
+    private TableResponse toResponseWithOrder(
+            RestaurantTable table
+    ) {
+
+        return toResponse(
+                table,
+                tableService
+                        .getActiveOrderSummaries(
+                                List.of(table.getId())
+                        )
+                        .get(table.getId())
+        );
+    }
+
+    private TableResponse toResponse(
+            RestaurantTable table,
+            TableOrderSummary summary
+    ) {
+
+        TableResponse response =
+                tableMapper.toResponse(table);
+
+        response.setItemCount(
+                summary != null ? summary.getItemCount() : 0L
+        );
+
+        response.setCurrentTotal(
+                summary != null ? summary.getTotalPrice() : 0D
+        );
+
+        return response;
     }
 
 }

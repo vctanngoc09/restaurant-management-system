@@ -1,5 +1,7 @@
 package vn.edu.ut.resto.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 public class TableResponse {
 
     private Long id;
@@ -9,6 +11,13 @@ public class TableResponse {
 
     private Long areaId;
     private String areaName;
+
+    // Chỉ có ở API admin: thông tin đơn đang mở của bàn
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long itemCount;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Double currentTotal;
 
     public TableResponse() {
     }
@@ -68,5 +77,21 @@ public class TableResponse {
 
     public void setAreaName(String areaName) {
         this.areaName = areaName;
+    }
+
+    public Long getItemCount() {
+        return itemCount;
+    }
+
+    public void setItemCount(Long itemCount) {
+        this.itemCount = itemCount;
+    }
+
+    public Double getCurrentTotal() {
+        return currentTotal;
+    }
+
+    public void setCurrentTotal(Double currentTotal) {
+        this.currentTotal = currentTotal;
     }
 }

@@ -64,6 +64,39 @@ public interface OrderRepository
 
 
     // ==================================================
+    // ACTIVE ORDER SUMMARY OF MANY TABLES
+    //
+    // Đơn mới nhất đứng trước, giống
+    // findFirstByTable_IdAndStatusInOrderByCreatedAtDesc.
+    // ==================================================
+
+    interface TableOrderSummary {
+        Long getTableId();
+        Long getItemCount();
+        Double getTotalPrice();
+    }
+
+    @Query("""
+            SELECT o.table.id AS tableId,
+                   COALESCE(SUM(item.quantity), 0) AS itemCount,
+                   o.totalPrice AS totalPrice
+            FROM Order o
+            LEFT JOIN o.orderItems item
+            WHERE o.table.id IN :tableIds
+              AND o.status IN :statuses
+            GROUP BY o.id, o.table.id, o.totalPrice, o.createdAt
+            ORDER BY o.createdAt DESC
+            """)
+    List<TableOrderSummary> findOrderSummariesByTableIds(
+            @Param("tableIds")
+            Collection<Long> tableIds,
+
+            @Param("statuses")
+            Collection<EOrderStatus> statuses
+    );
+
+
+    // ==================================================
     // ORDER DETAILS
     // ==================================================
 

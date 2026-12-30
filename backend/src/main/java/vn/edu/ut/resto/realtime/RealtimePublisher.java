@@ -28,6 +28,9 @@ public class RealtimePublisher {
                         data
                 );
 
+        // Persist once per business event, before fan-out and in the caller's transaction.
+        eventPublisher.publishEvent(message);
+
         Arrays.stream(destinations)
                 .distinct()
                 .forEach(destination ->
