@@ -59,14 +59,6 @@ function TableCard({
   const isOutdoor = areaName.toLowerCase().includes("ngoài");
 
   // ==================================================
-  // TEMP ORDER DATA
-  // ==================================================
-
-  const tempItemCount = 3;
-
-  const tempCurrentTotal = 120000;
-
-  // ==================================================
   // CARD STYLE
   // ==================================================
 
@@ -124,10 +116,10 @@ function TableCard({
             <div>
               <Utensils size={14} />
 
-              <span>{tempItemCount} món</span>
+              <span>{table.itemCount ?? 0} món</span>
             </div>
 
-            <strong>{formatCurrency(tempCurrentTotal)}</strong>
+            <strong>{formatCurrency(table.currentTotal)}</strong>
           </div>
         )}
 

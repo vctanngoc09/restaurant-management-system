@@ -1,15 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  Bell,
   ChevronDown,
-  ChevronRight,
-  Clock3,
-  Loader2,
   LogOut,
-  MapPin,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 
 import { useLocation, useNavigate } from "react-router-dom";
@@ -18,7 +11,7 @@ import { toast } from "react-toastify";
 
 import useAuth from "../../../hooks/useAuth";
 
-import useWaiterServiceRequests from "../../../features/waiter/hooks/useWaiterServiceRequests";
+import NotificationBell from "../../../features/notifications/NotificationBell";
 
 import { ROLE_NAVIGATION } from "../../../constants/roleNavigation";
 
@@ -27,31 +20,6 @@ import { STAFF_ROLE_LABELS } from "../../../constants/staffRoles";
 import logo3 from "../../../assets/images/logo3.png";
 
 import styles from "./Header.module.css";
-
-// ==================================================
-// REQUEST TIME
-// ==================================================
-
-function formatRequestTime(value) {
-  if (!value) {
-    return "";
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  return date.toLocaleTimeString("vi-VN", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-// ==================================================
-// HEADER
-// ==================================================
 
 function Header() {
   const navigate = useNavigate();
@@ -66,8 +34,6 @@ function Header() {
 
   const [timeStr, setTimeStr] = useState("");
 
-  const [soundEnabled, setSoundEnabled] = useState(true);
-
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const [showNotificationMenu, setShowNotificationMenu] = useState(false);
@@ -79,28 +45,6 @@ function Header() {
   const notificationWrapperRef = useRef(null);
 
   const profileWrapperRef = useRef(null);
-
-  // ==================================================
-  // ROLE
-  //
-  // Chỉ WAITER mới gọi API service-request.
-  // Header vẫn dùng chung cho các role khác.
-  // ==================================================
-
-  const isWaiter = roles.includes("ROLE_WAITER");
-
-  // ==================================================
-  // WAITER SERVICE REQUESTS
-  //
-  // Guest -> /topic/waiter
-  // Header nhận realtime và cập nhật badge.
-  // ==================================================
-
-  const serviceRequests = useWaiterServiceRequests({
-    enabled: isWaiter,
-
-    soundEnabled,
-  });
 
   // ==================================================
   // ROLE LABEL
@@ -194,51 +138,10 @@ function Header() {
 
   const avatarLetter = displayName.trim().charAt(0).toUpperCase();
 
-  // ==================================================
-  // NOTIFICATION COUNT
-  // ==================================================
-
-  const notificationCount = isWaiter ? serviceRequests.requests.length : 0;
-
-  // ==================================================
-  // OPEN NOTIFICATION
-  // ==================================================
-
   const handleToggleNotification = () => {
     setShowNotificationMenu((prev) => !prev);
 
     setShowProfileMenu(false);
-  };
-
-  // ==================================================
-  // ACCEPT REQUEST
-  //
-  // 1. Resolve request
-  // 2. Đóng dropdown
-  // 3. Điều hướng đến /waiter
-  // 4. Gửi tableId qua router state
-  //
-  // WaiterDashboard sẽ mở đúng bàn.
-  // ==================================================
-
-  const handleAcceptServiceRequest = async (request) => {
-    if (!request?.id || !request?.tableId) {
-      return;
-    }
-
-    const resolved = await serviceRequests.resolveRequest(request.id);
-
-    if (!resolved) {
-      return;
-    }
-
-    setShowNotificationMenu(false);
-
-    navigate("/waiter", {
-      state: {
-        openWaiterTableId: request.tableId,
-      },
-    });
   };
 
   // ==================================================
@@ -316,171 +219,13 @@ function Header() {
       ================================================== */}
 
       <div className={styles.rightSection}>
-        {/* ==================================================
-            SOUND
-        ================================================== */}
-
-        <button
-          type="button"
-          className={styles.iconButton}
-          title={
-            soundEnabled ? "Tắt âm thanh thông báo" : "Bật âm thanh thông báo"
-          }
-          onClick={() => setSoundEnabled((prev) => !prev)}
-        >
-          {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-        </button>
-
-        {/* ==================================================
-            NOTIFICATION
-        ================================================== */}
-
-        <div
-          ref={notificationWrapperRef}
-          className={styles.notificationWrapper}
-        >
-          <button
-            type="button"
-            className={`${styles.iconButton} ${styles.notificationButton} ${
-              showNotificationMenu ? styles.iconButtonActive : ""
-            }`}
-            aria-label="Thông báo"
-            aria-expanded={showNotificationMenu}
-            title="Thông báo"
-            onClick={handleToggleNotification}
-          >
-            <Bell size={18} />
-
-            {notificationCount > 0 && (
-              <span className={styles.notificationBadge}>
-                {notificationCount > 9 ? "9+" : notificationCount}
-              </span>
-            )}
-          </button>
-
-          {/* ==================================================
-              NOTIFICATION DROPDOWN
-          ================================================== */}
-
-          {showNotificationMenu && (
-            <div className={styles.notificationMenu}>
-              {/* HEADER */}
-
-              <div className={styles.notificationMenuHeader}>
-                <div>
-                  <strong>Thông báo</strong>
-
-                  <span>
-                    {isWaiter
-                      ? notificationCount > 0
-                        ? `${notificationCount} yêu cầu từ khách đang chờ`
-                        : "Không có yêu cầu mới"
-                      : "Không có thông báo mới"}
-                  </span>
-                </div>
-
-                {notificationCount > 0 && (
-                  <span className={styles.notificationHeaderCount}>
-                    {notificationCount}
-                  </span>
-                )}
-              </div>
-
-              {/* BODY */}
-
-              <div className={styles.notificationBody}>
-                {isWaiter && serviceRequests.loading ? (
-                  <div className={styles.notificationState}>
-                    <Loader2 size={20} className={styles.notificationSpinner} />
-
-                    <strong>Đang tải thông báo...</strong>
-                  </div>
-                ) : notificationCount === 0 ? (
-                  <div className={styles.notificationState}>
-                    <div className={styles.notificationEmptyIcon}>
-                      <Bell size={20} />
-                    </div>
-
-                    <strong>Chưa có thông báo</strong>
-
-                    <span>
-                      {isWaiter
-                        ? "Khi khách gọi nhân viên, yêu cầu sẽ xuất hiện tại đây."
-                        : "Hiện tại không có thông báo dành cho vai trò này."}
-                    </span>
-                  </div>
-                ) : (
-                  <div className={styles.notificationList}>
-                    {serviceRequests.requests.map((request) => {
-                      const resolving =
-                        String(serviceRequests.resolvingId) ===
-                        String(request.id);
-
-                      return (
-                        <article
-                          key={request.id}
-                          className={styles.notificationItem}
-                        >
-                          <div className={styles.notificationItemTop}>
-                            <div className={styles.notificationItemIcon}>
-                              <Bell size={16} />
-                            </div>
-
-                            <div className={styles.notificationItemInfo}>
-                              <div className={styles.notificationItemTitle}>
-                                <strong>Bàn {request.tableNumber}</strong>
-
-                                <span>Mới</span>
-                              </div>
-
-                              <p>Khách đang muốn gọi thêm món</p>
-
-                              <div className={styles.notificationMeta}>
-                                <span>
-                                  <MapPin size={12} />
-
-                                  {request.areaName || "Chưa phân khu"}
-                                </span>
-
-                                <span>
-                                  <Clock3 size={12} />
-
-                                  {formatRequestTime(request.createdAt)}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            className={styles.notificationAction}
-                            disabled={resolving}
-                            onClick={() => handleAcceptServiceRequest(request)}
-                          >
-                            {resolving ? (
-                              <>
-                                <Loader2
-                                  size={14}
-                                  className={styles.notificationSpinner}
-                                />
-                                Đang nhận...
-                              </>
-                            ) : (
-                              <>
-                                Nhận & mở bàn
-                                <ChevronRight size={14} />
-                              </>
-                            )}
-                          </button>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+        <NotificationBell
+          key={JSON.stringify([user.id, roles])}
+          wrapperRef={notificationWrapperRef}
+          open={showNotificationMenu}
+          onToggle={handleToggleNotification}
+          onClose={() => setShowNotificationMenu(false)}
+        />
 
         {/* ==================================================
             CLOCK

@@ -3,74 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 
 import useRealtimeSubscription from "../../../hooks/useRealtimeSubscription";
+import useRealtime from "../../../hooks/useRealtime";
 
 import { REALTIME_EVENTS, REALTIME_TOPICS } from "../../../constants/realtime";
 
 import waiterServiceRequestService from "../services/waiterServiceRequestService";
 
-// ==================================================
-// NOTIFICATION SOUND
-// ==================================================
-
-function playNotificationSound() {
-  try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-
-    if (!AudioContextClass) {
-      return;
-    }
-
-    const context = new AudioContextClass();
-
-    const oscillator = context.createOscillator();
-
-    const gain = context.createGain();
-
-    oscillator.connect(gain);
-
-    gain.connect(context.destination);
-
-    const now = context.currentTime;
-
-    oscillator.type = "sine";
-
-    oscillator.frequency.setValueAtTime(880, now);
-
-    oscillator.frequency.setValueAtTime(1175, now + 0.13);
-
-    gain.gain.setValueAtTime(0.0001, now);
-
-    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
-
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-
-    oscillator.start(now);
-
-    oscillator.stop(now + 0.36);
-
-    oscillator.onended = () => {
-      void context.close();
-    };
-  } catch (error) {
-    console.debug("NOTIFICATION SOUND BLOCKED:", error);
-  }
-}
-
-// ==================================================
-// HOOK
-//
-// enabled:
-// - true  -> load + realtime
-// - false -> không gọi API waiter
-//
-// soundEnabled:
-// - điều khiển bởi nút loa trên Header
-// ==================================================
-
-function useWaiterServiceRequests({
-  enabled = true,
-  soundEnabled = true,
-} = {}) {
+function useWaiterServiceRequests({ enabled = true } = {}) {
+  const { connected } = useRealtime();
   const [requests, setRequests] = useState([]);
 
   const [loading, setLoading] = useState(enabled);
@@ -127,28 +67,12 @@ function useWaiterServiceRequests({
   // ==================================================
 
   useEffect(() => {
-    if (!enabled) {
-      setRequests([]);
-
-      setLoading(false);
-
-      return;
-    }
-
-    void loadRequests();
-  }, [enabled, loadRequests]);
+    const timer = setTimeout(() => void loadRequests(), 0);
+    return () => clearTimeout(timer);
+  }, [connected, loadRequests]);
 
   // ==================================================
-  // REALTIME
-  //
-  // Không còn toast.info nổi trên màn hình.
-  //
-  // Khi khách gọi:
-  // - phát âm thanh nếu bật
-  // - reload request
-  // - Header badge tự tăng
-  // ==================================================
-
+  // The shared inbox handles audio for all roles.
   useRealtimeSubscription(
     REALTIME_TOPICS.WAITER,
 
@@ -162,10 +86,6 @@ function useWaiterServiceRequests({
       // ==============================================
 
       if (event?.type === REALTIME_EVENTS.SERVICE_REQUEST_CREATED) {
-        if (soundEnabled) {
-          playNotificationSound();
-        }
-
         void loadRequests(true);
 
         return;

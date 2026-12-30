@@ -1,7 +1,7 @@
 .header {
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: calc(var(--z-sticky, 200) + 1);
 
   width: 100%;
   min-height: 60px;
@@ -273,6 +273,9 @@
   z-index: 300;
 
   width: min(370px, calc(100vw - 24px));
+  max-height: calc(100dvh - 88px);
+  display: flex;
+  flex-direction: column;
 
   overflow: hidden;
 
@@ -340,7 +343,7 @@
 
   color: #94a3b8;
 
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .notificationHeaderCount {
@@ -369,6 +372,7 @@
 
 .notificationBody {
   max-height: 390px;
+  min-height: 0;
 
   overflow-y: auto;
 
@@ -458,10 +462,88 @@
 }
 
 .notificationItem:hover {
-  background: #fafbff;
+  background: #f1f5f9;
+}
+
+.notificationItem[data-unread="true"] {
+  background: #f5f7ff;
+  box-shadow: inset 3px 0 #6366f1;
+}
+
+.inboxLink,
+.moreNotifications,
+.inboxTabs button,
+.notificationItemTop {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.inboxLink,
+.moreNotifications,
+.inboxTabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 36px;
+}
+
+.inboxLink:hover,
+.moreNotifications:hover {
+  text-decoration: underline;
+}
+
+.notificationBody > .inboxLink,
+.moreNotifications {
+  width: 100%;
+  min-height: 42px;
+}
+
+.inboxTabs {
+  display: flex;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.inboxTabs button {
+  flex: 1;
+  color: #64748b;
+}
+
+.inboxTabs button[aria-pressed="true"] {
+  color: #4338ca;
+  box-shadow: inset 0 -2px #4f46e5;
+}
+
+.notificationItemIcon[data-type="PAYMENT_COMPLETED"],
+.notificationItemIcon[data-type="ORDER_ITEM_STATUS_CHANGED"] {
+  color: #047857;
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+}
+
+.notificationItemIcon[data-type="ORDER_STATUS_CHANGED"],
+.notificationItemIcon[data-type="PRODUCT_AVAILABILITY_CHANGED"] {
+  color: #be123c;
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+
+.notificationItemIcon[data-type="ORDER_CREATED"],
+.notificationItemIcon[data-type="KITCHEN_TICKET_CREATED"] {
+  color: #4338ca;
+  border-color: #c7d2fe;
+  background: #eef2ff;
 }
 
 .notificationItemTop {
+  width: 100%;
+  text-align: left;
   display: flex;
   align-items: flex-start;
 
@@ -505,7 +587,7 @@
 
   color: #1e293b;
 
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
 
   text-overflow: ellipsis;
@@ -522,18 +604,21 @@
 
   border-radius: 999px;
 
-  font-size: 7px;
+  font-size: 9px;
   font-weight: 800;
 
   text-transform: uppercase;
 }
 
-.notificationItemInfo p {
+.inboxDetail {
+  display: block;
+  overflow-wrap: anywhere;
   margin: 3px 0 6px;
 
-  color: #64748b;
+  color: #475569;
 
-  font-size: 9px;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .notificationMeta {
@@ -550,9 +635,9 @@
 
   gap: 3px;
 
-  color: #94a3b8;
+  color: #64748b;
 
-  font-size: 8px;
+  font-size: 11px;
 }
 
 /* =========================

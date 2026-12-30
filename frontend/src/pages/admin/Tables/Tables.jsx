@@ -142,13 +142,18 @@ function Tables() {
   //
   // Order tạo / Payment hoàn thành
   // có thể thay đổi trạng thái bàn.
+  //
+  // Gọi thêm món thay đổi số món + tổng tiền.
   // ==================================================
 
   useRealtimeSubscription(
     REALTIME_TOPICS.ADMIN,
 
     (event) => {
-      if (event?.type !== REALTIME_EVENTS.TABLE_STATUS_CHANGED) {
+      if (
+        event?.type !== REALTIME_EVENTS.TABLE_STATUS_CHANGED &&
+        event?.type !== REALTIME_EVENTS.ORDER_ITEMS_ADDED
+      ) {
         return;
       }
 

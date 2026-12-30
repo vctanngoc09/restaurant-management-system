@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { toast } from "react-toastify";
 
@@ -481,7 +482,7 @@ export default function Orders() {
   // DETAILS
   // ==================================================
 
-  const handleViewOrder = async (order) => {
+  const handleViewOrder = useCallback(async (order) => {
     try {
       const response = await adminOrderService.getById(order.backendId);
 
@@ -502,7 +503,19 @@ export default function Orders() {
         error.response?.data?.message || "Không thể tải chi tiết đơn hàng.",
       );
     }
-  };
+  }, []);
+
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const id = location.state?.notificationOrderId;
+    if (!id) return;
+    const timer = setTimeout(() => {
+      navigate(location.pathname, { replace: true, state: null });
+      void handleViewOrder({ backendId: id, isPaid: location.state.paid });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [location, navigate, handleViewOrder]);
 
   // ==================================================
   // PRINT

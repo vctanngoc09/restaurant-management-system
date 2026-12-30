@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 import useAuth from "../../../hooks/useAuth";
 
@@ -34,6 +36,19 @@ function CashierDashboard() {
   // ==================================================
 
   const cashier = useCashierState();
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const id = location.state?.notificationOrderId;
+    if (!id || cashier.tablesLoading) return;
+    const timer = setTimeout(() => {
+      const order = cashier.orders.find(row => String(row.backendId) === String(id));
+      navigate(location.pathname, { replace: true, state: null });
+      if (order) cashier.openOrderDetails(order);
+      else toast.info("Đơn này không còn trong danh sách đang phục vụ.");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [cashier, location, navigate]);
 
   // ==================================================
   // SERVING ITEM

@@ -1,3 +1,5 @@
+import useNotificationSound from "../../notifications/useNotificationSound";
+import { playNotificationSound } from "../../notifications/playNotificationSound";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { toast } from "react-toastify";
@@ -214,7 +216,7 @@ function useKitchenState() {
   // SOUND
   // ==================================================
 
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, toggleNotificationSound] = useNotificationSound();
 
   // ==================================================
   // CLOCK
@@ -222,7 +224,7 @@ function useKitchenState() {
   // Dùng để timer trên card chạy.
   // ==================================================
 
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
 
   // ==================================================
   // PREVIOUS WAITING IDS
@@ -332,12 +334,6 @@ function useKitchenState() {
           );
 
           if (hasNewTicket && soundEnabled) {
-            /*
-             * Tạm dùng browser speech.
-             *
-             * Sau này WebSocket
-             * có thể thay phần này.
-             */
             try {
               const speech = new SpeechSynthesisUtterance(
                 "Có đơn mới gửi xuống bếp",
@@ -345,9 +341,10 @@ function useKitchenState() {
 
               speech.lang = "vi-VN";
 
-              window.speechSynthesis?.speak(speech);
+              speech.onerror = () => playNotificationSound();
+              window.speechSynthesis.speak(speech);
             } catch {
-              // Browser không hỗ trợ
+              playNotificationSound();
             }
           }
         }
@@ -441,17 +438,14 @@ function useKitchenState() {
 
   // ==================================================
   // INITIAL LOAD
-  // +
-  // POLLING 5 SECONDS
-  //
-  // Sau này WebSocket
-  // thì bỏ interval này.
   // ==================================================
 
   useEffect(() => {
-    loadBoard();
-
-    loadMenu();
+    const timer = setTimeout(() => {
+      void loadBoard();
+      void loadMenu();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadBoard, loadMenu]);
 
   // ==================================================
@@ -624,13 +618,8 @@ function useKitchenState() {
   // ==================================================
 
   const toggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-
-      toast.info(next ? "Đã bật âm thanh KDS" : "Đã tắt âm thanh KDS");
-
-      return next;
-    });
+    toggleNotificationSound();
+    toast.info(soundEnabled ? "Đã tắt âm thanh KDS" : "Đã bật âm thanh KDS");
   };
 
   // ==================================================
